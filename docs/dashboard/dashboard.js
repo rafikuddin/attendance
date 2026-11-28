@@ -185,7 +185,7 @@
    'title', 'sub', 'until', 'paceT', 'paceBar', 'controls', 'scopes', 'period', 'dates', 'from', 'to', 'show', 'refresh', 'msg', 'toast',
    'report', 'range', 'todayCard', 'todayDate', 'todayRow', 'notIn', 'notInSum', 'notInList', 'kpis', 'kpis2', 'chartCard', 'legend', 'chart', 'readout', 'dayMore', 'dayTable',
    'peopleCard', 'search', 'people', 'peopleNote', 'more', 'meCard', 'meTitle', 'meBody', 'dlCard', 'dl', 'dlg', 'dlgAv', 'dlgTitle', 'dlgSub', 'dlgBody', 'dlgClose',
-   'adminNav', 'adminItems', 'adminView', 'leaveNav', 'leaveItems', 'leaveView', 'adDlg', 'adClose', 'adAv', 'adTitle', 'adSub', 'adBody', 'pwDlg', 'pwForm', 'pwClose', 'pwTitle', 'pwSub', 'pwText', 'pwInput', 'pwMsg', 'pwCancel', 'pwGo', 'pwGoText'
+   'adminNav', 'adminItems', 'adminView', 'leaveNav', 'leaveItems', 'leaveView', 'skuNav', 'skuItems', 'skuView', 'adDlg', 'adClose', 'adAv', 'adTitle', 'adSub', 'adBody', 'pwDlg', 'pwForm', 'pwClose', 'pwTitle', 'pwSub', 'pwText', 'pwInput', 'pwMsg', 'pwCancel', 'pwGo', 'pwGoText'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
   var stage = $('.stage');
 
@@ -211,9 +211,10 @@
     try { if (el.dlg.open) el.dlg.close(); } catch (e) { /* not open */ }
     if (admin) admin.reset();                                 // closes its windows and forgets the 15-minute marker
     if (leaveP) leaveP.reset();                               // the leave applications and any picture are forgotten
+    if (skuP) skuP.reset();                                   // the SKU report is forgotten
     closeNav(true);
-    [el.kpis, el.kpis2, el.chart, el.legend, el.dayTable, el.people, el.meBody, el.dl, el.todayRow, el.notInList, el.dlgBody, el.scopes, el.adminItems, el.adminView, el.leaveItems, el.leaveView].forEach(function (n) { if (n) clear(n); });
-    show(el.adminNav, false); show(el.adminView, false); show(el.leaveNav, false); show(el.leaveView, false);
+    [el.kpis, el.kpis2, el.chart, el.legend, el.dayTable, el.people, el.meBody, el.dl, el.todayRow, el.notInList, el.dlgBody, el.scopes, el.adminItems, el.adminView, el.leaveItems, el.leaveView, el.skuItems, el.skuView].forEach(function (n) { if (n) clear(n); });
+    show(el.adminNav, false); show(el.adminView, false); show(el.leaveNav, false); show(el.leaveView, false); show(el.skuNav, false); show(el.skuView, false);
     el.user.value = '';
     S.detail = {};                                            // the places and times of people are forgotten with the sign-in
     S.name = ''; S.view = 'report'; S.flags = { isManager: false, isAdmin: false, webAdmin: false, locks: [] };
@@ -367,12 +368,12 @@
     el.whoRole.textContent = S.flags.isAdmin ? 'Admin' : (S.flags.isManager ? 'Manager' : 'Employee');
     var locked = S.flags.locks.indexOf('reports') >= 0;
     S.scope = canEveryone() ? 'all' : (S.flags.isManager ? 'team' : 'me');
-    S.period = 'today'; S.query = ''; S.showAll = false; S.sel = -1; S.view = 'report'; show(el.adminView, false); show(el.leaveView, false);
+    S.period = 'today'; S.query = ''; S.showAll = false; S.sel = -1; S.view = 'report'; show(el.adminView, false); show(el.leaveView, false); show(el.skuView, false);
     el.period.value = 'today'; show(el.dates, false); el.search.value = '';
     var end = S.expireAt ? new Date(S.expireAt) : null;
     el.until.textContent = end ? 'Signed in until ' + pad(end.getHours()) + ':' + pad(end.getMinutes()) + ' at the latest. You are signed out after 15 minutes without use.' : 'You are signed out after 15 minutes without use.';
     paintPace();
-    buildScopes(); buildAdmin(); buildLeave();
+    buildScopes(); buildAdmin(); buildLeave(); buildSku();
     if (leaveAllowed()) leaveP.prefetch();                    // the menu shows how many applications are waiting
     if (locked) { reportsOff(); return; }
     if (S.scope === 'me' && ownOff()) { reportsOff('Attendance is switched off for your account, so there is no attendance report for you. Please ask your admin.'); return; }
@@ -436,15 +437,17 @@
   function showAdmin(id) {
     S.view = 'admin'; S.req++;                                 // a report that is still on its way is thrown away
     if (leaveP) leaveP.leave(); show(el.leaveView, false); closeWin();
+    if (skuP) skuP.leave(); show(el.skuView, false);
     el.show.disabled = false; el.refresh.disabled = false;
     show(el.controls, false); show(el.report, false); showMsg('');
     show(el.adminView, true);
     admin.show(id);
   }
   function backToReports() {
-    S.view = 'report'; show(el.adminView, false); show(el.leaveView, false);
+    S.view = 'report'; show(el.adminView, false); show(el.leaveView, false); show(el.skuView, false);
     if (admin) admin.leave();
     if (leaveP) leaveP.leave();
+    if (skuP) skuP.leave();
     if (S.flags.locks.indexOf('reports') >= 0) { reportsOff(); return; }
     if (S.scope === 'me' && ownOff()) { reportsOff('Attendance is switched off for your account, so there is no attendance report for you. Please ask your admin.'); return; }
     show(el.controls, true); showMsg('');
@@ -485,6 +488,7 @@
   function showLeave() {
     S.view = 'leave'; S.req++;                                 // a report that is still on its way is thrown away
     if (admin) admin.leave(); show(el.adminView, false); closeWin();
+    if (skuP) skuP.leave(); show(el.skuView, false);
     el.show.disabled = false; el.refresh.disabled = false;
     show(el.controls, false); show(el.report, false); showMsg('');
     show(el.leaveView, true);
@@ -523,6 +527,62 @@
     });
   }
 
+  /* ---------- The SKU report menu (sku.js) ---------- */
+  var skuP = null;
+  function skuAllowed() { return !!(skuP && S.flags.locks.indexOf('reports') < 0 && (canEveryone() || S.flags.isManager)); }     // an admin (everybody) or a manager (everybody below); the server refuses anybody else
+  function buildSku() {
+    clear(el.skuItems);
+    show(el.skuNav, skuAllowed());
+    if (!skuAllowed()) return;
+    var v = skuP.view;
+    var b = h('button', { type: 'button', class: 'mi', 'data-sku': v.id, 'aria-pressed': S.view === 'sku' ? 'true' : 'false' }, [icon(v.icon), h('span', { text: v.label })]);
+    b.addEventListener('click', function () {
+      closeNav(true);
+      if (S.view === 'sku') return;
+      $$('.mi', el.menu).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      slidePill(b, true); showSku();
+    });
+    el.skuItems.appendChild(b);
+    requestAnimationFrame(resetPill);
+  }
+  function showSku(notice) {
+    S.view = 'sku'; S.req++;                                   // a report that is still on its way is thrown away
+    if (admin) admin.leave(); show(el.adminView, false); closeWin();
+    if (leaveP) leaveP.leave(); show(el.leaveView, false);
+    el.show.disabled = false; el.refresh.disabled = false;
+    show(el.controls, false); show(el.report, false); showMsg('');
+    show(el.skuView, true);
+    skuP.show(notice);
+  }
+  // The server says the SKU report (or "everybody") is not for the person any more: take away what is not allowed; go back to the reports when nothing is left.
+  function skuLost(message, locks, why) {
+    if (Array.isArray(locks)) S.flags.locks = locks;
+    if (why === 'all') {
+      if (/Only an admin/.test(String(message))) S.flags.isAdmin = false;
+      else if (S.flags.locks.indexOf('admin') < 0) S.flags.locks = S.flags.locks.concat('admin');
+    } else if (/managers and admins/.test(String(message))) S.flags.isManager = false;
+    if (S.scope === 'team' && !S.flags.isManager) S.scope = 'me';
+    if (S.scope === 'all' && !canEveryone()) S.scope = S.flags.isManager ? 'team' : 'me';
+    saveSession();
+    var was = S.view === 'sku', text = message || 'The SKU report is not available for you.';
+    buildScopes(); buildSku(); buildLeave();
+    if (was && skuAllowed()) { showSku(text); return; }          // still allowed for another reason: open it again with the new choices
+    if (was) {
+      var sel = null;
+      $$('.mi', el.menu).forEach(function (x) { var on = x.getAttribute('data-scope') === S.scope; x.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) sel = x; });
+      if (sel) slidePill(sel, true);
+      S.notice = text; backToReports();
+    } else showMsg(text, true);
+  }
+  if (typeof window.SBSkuFactory === 'function') {
+    skuP = window.SBSkuFactory({
+      h: h, clear: clear, api: api, toast: toast, el: el, host: el.skuView, icon: icon, initials: initials, openDlg: openDlg, kv: kv, placeRows: placeRows, clock: clock, saveXlsx: saveXlsx,
+      today: dhakaToday, canAll: canEveryone, canTeam: function () { return !!S.flags.isManager; },
+      msg: showMsg, ended: function () { if (S.token) sessionEnded(); }, lost: function (m, l, why) { if (S.token) skuLost(m, l, why); }, rise: rise,
+      head: function (title, sub, docTitle) { setTitle(docTitle); el.sub.textContent = sub || ''; document.title = docTitle + ' · SAM BOND Reports'; }
+    });
+  }
+
   if (typeof window.SBAdminFactory === 'function') {
     admin = window.SBAdminFactory({
       h: h, clear: clear, api: api, toast: toast, el: el, host: el.adminView, icon: icon, initials: initials,
@@ -538,7 +598,7 @@
     else { if (S.data) { el.from.max = S.data.today; el.to.max = S.data.today; if (!el.from.value) el.from.value = S.data.from; if (!el.to.value) el.to.value = S.data.to; } el.from.focus(); }
   });
   el.controls.addEventListener('submit', function (ev) { ev.preventDefault(); load(); });
-  el.refresh.addEventListener('click', function () { if (S.view === 'admin' && admin) admin.refresh(); else if (S.view === 'leave' && leaveP) leaveP.refresh(); else load(); });
+  el.refresh.addEventListener('click', function () { if (S.view === 'admin' && admin) admin.refresh(); else if (S.view === 'leave' && leaveP) leaveP.refresh(); else if (S.view === 'sku' && skuP) skuP.refresh(); else load(); });
 
   function load() {
     var id = ++S.req;
@@ -1256,16 +1316,21 @@
       btn.disabled = false; lbl.textContent = before;
       if (r && r.auth) { sessionEnded(); return; }
       if (!r || !r.ok || !r.data) { showMsg((r && r.error) || 'The file could not be made.', true); return; }
-      try {
-        var bin = atob(r.data), bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        var url = URL.createObjectURL(new Blob([bytes], { type: XLSX }));
-        var a = h('a', { href: url, download: String(r.name || 'report.xlsx').replace(/[^\w.\-]+/g, '_') });
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-        toast(label + ' is ready: ' + (r.name || 'report.xlsx') + '. Look in your Downloads.');
-      } catch (e) { showMsg('The file could not be saved on this device.', true); }
+      if (saveXlsx(r)) toast(label + ' is ready: ' + (r.name || 'report.xlsx') + '. Look in your Downloads.');
+      else showMsg('The file could not be saved on this device.', true);
     });
+  }
+  // Saves an Excel file the server sent (base64 in r.data) to the device's Downloads. True when the browser was given the file.
+  function saveXlsx(r) {
+    try {
+      var bin = atob(r.data), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: XLSX }));
+      var a = h('a', { href: url, download: String(r.name || 'report.xlsx').replace(/[^\w.\-]+/g, '_') });
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      return true;
+    } catch (e) { return false; }
   }
 
   /* ---------- Entrance: the panels rise in, numbers count up, rings and bars draw ---------- */
