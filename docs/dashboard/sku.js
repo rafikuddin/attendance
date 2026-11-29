@@ -1,4 +1,4 @@
-/* SAM BOND Reports: the SKU report on the website (a menu for admins and line managers).
+/* SAM BOND Reports: the Mid day sales update on the website (a menu for admins and line managers; it shows what people sent in the SKU pop-up of the app).
  *
  * People send their SKU values in the 1:00 to 2:00 PM pop-up of the app. This page shows what was sent:
  * - an admin sees everybody ("Everyone") or the people below him or her ("My team"); a manager sees everybody below (all levels). The server decides who may see what;
@@ -28,7 +28,7 @@
     plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18'
   };
   var PW_ERR = /Admin Panel (on the website )?is (locked|switched off)|switched off\. Please use the app|^Only an admin can do this/i;
-  var VIEW = { id: 'sku', label: 'SKU report', title: 'SKU report', sub: '', icon: P.box };
+  var VIEW = { id: 'sku', label: 'Mid day sales update', title: 'Mid day sales update', sub: '', icon: P.box };
 
   window.SBSkuFactory = function (ctx) {
     var h = ctx.h, clear = ctx.clear, host = ctx.host;
@@ -63,7 +63,7 @@
       if (ctx.canTeam()) list.push(['team', 'My team']);
       return list;
     }
-    function subFor(scope) { return scope === 'all' ? 'What everybody sent in the 1 PM SKU pop-up' : 'What your team sent in the 1 PM SKU pop-up'; }
+    function subFor(scope) { return scope === 'all' ? 'What everybody sent in the mid day sales update' : 'What your team sent in the mid day sales update'; }
     function itemsText(x) { return (x.items || []).map(function (it) { return it.sku + ' ' + fmt(it.value); }).join(' · '); }
     function valueOf(x, sku) { var v = ''; (x.items || []).forEach(function (it) { if (it.sku === sku) v = it.value; }); return v; }
 
@@ -75,7 +75,7 @@
         if (r.ok === false) {
           var e = String(r.error || '');
           if (/^adminSku/.test(String(body.action)) && (r.locked === 'admin' || PW_ERR.test(e))) { ctx.adminLost(e || 'The Admin panel is not available for you.'); return { ok: false, lost: true, error: e }; }
-          if (r.locked === 'reports' || /^The SKU report is for managers and admins/.test(e)) { ctx.lost(e || 'The SKU report is not available for you.', r.locks, 'page'); return { ok: false, lost: true, error: e }; }
+          if (r.locked === 'reports' || /^The (Mid day sales update|SKU report) is for managers and admins/.test(e)) { ctx.lost(e || 'The Mid day sales update is not available for you.', r.locks, 'page'); return { ok: false, lost: true, error: e }; }
           if (body.who === 'all' && (/^Only an admin can see everybody/.test(e) || /Admin Panel is locked/.test(e))) { ctx.lost(e, r.locks, 'all'); return { ok: false, lost: true, error: e }; }
         }
         return r;
@@ -96,7 +96,7 @@
       var id = ++K.req;
       if (!quiet) { K.data = null; ui.range.textContent = ''; }  // a new question: the old answer is not shown (and not offered as a file) while the new one is on its way
       K.busy = true; sync();
-      if (!K.data) { clear(ui.out); ui.out.appendChild(h('section', { class: 'glass card panel' }, [h('p', { class: 'note', text: 'Loading the SKU report… a big team can take up to a minute.' })])); }
+      if (!K.data) { clear(ui.out); ui.out.appendChild(h('section', { class: 'glass card panel' }, [h('p', { class: 'note', text: 'Loading the mid day sales update… a big team can take up to a minute.' })])); }
       say('');
       call(query(K.scope), 90000).then(function (r) {
         if (id !== K.req || !K.active) return;
@@ -107,7 +107,7 @@
         }
         if (!r.ok || !Array.isArray(r.people)) {
           if (!K.data) clear(ui.out);
-          say(r.error || 'The SKU report could not be loaded.', true);
+          say(r.error || 'The mid day sales update could not be loaded.', true);
           return;
         }
         if (K.notice) { say(K.notice, false); K.notice = ''; } else say('');
@@ -127,7 +127,7 @@
         if (r.ended || r.lost) return;
         if (!r.ok || !r.data) { say(r.error || 'The file could not be made.', true); return; }
         say('');
-        if (ctx.saveXlsx(r)) ctx.toast('The SKU report is ready: ' + (r.name || 'sku.xlsx') + '. Look in your Downloads.');
+        if (ctx.saveXlsx(r)) ctx.toast('The mid day sales update is ready: ' + (r.name || 'mid_day_sales.xlsx') + '. Look in your Downloads.');
         else say('The file could not be saved on this device.', true);
       });
     }
@@ -139,7 +139,7 @@
 
       var seg = null;
       if (list.length > 1) {
-        seg = h('div', { class: 'lvseg skseg', role: 'group', 'aria-label': 'Whose SKU report' });
+        seg = h('div', { class: 'lvseg skseg', role: 'group', 'aria-label': 'Whose mid day sales update' });
         list.forEach(function (s) {
           var b = h('button', { type: 'button', 'data-scope': s[0], 'aria-pressed': s[0] === K.scope ? 'true' : 'false' }, [h('span', { text: s[1] })]);
           b.addEventListener('click', function () {
@@ -263,9 +263,9 @@
         });
         seg.appendChild(b);
       });
-      var search = h('input', { type: 'search', placeholder: 'Search name, ID or team leader', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search the SKU report', value: K.q });
+      var search = h('input', { type: 'search', placeholder: 'Search name, ID or team leader', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search the mid day sales update', value: K.q });
       search.addEventListener('input', function () { K.q = search.value; K.more = ROWS_FIRST; K.showAll = false; paintList(); });
-      var tools = h('div', { class: 'atools' }, [h('label', { class: 'psearch' }, [h('span', { class: 'sr', text: 'Search the SKU report' }), ctx.icon(P.find), search])]);
+      var tools = h('div', { class: 'atools' }, [h('label', { class: 'psearch' }, [h('span', { class: 'sr', text: 'Search the mid day sales update' }), ctx.icon(P.find), search])]);
       var body = h('div', { class: 'skbody' });
       var card = h('section', { class: 'glass card panel' }, [h('div', { class: 'ph' }, [h('h2', { text: 'Details' }), h('small', { text: 'Press a name to see the time, the values and the place' })]), seg, tools, body]);
       cards.push(card);
@@ -490,6 +490,12 @@
       d.leaders.forEach(function (l) { (l.skuIds || []).forEach(function (id) { used[id] = (used[id] || 0) + 1; }); });
       return used;
     }
+    function hourText(n) { return n === 24 ? '12:00 AM (midnight)' : (n % 12 === 0 ? 12 : n % 12) + ':00 ' + (n < 12 ? 'AM' : 'PM'); }
+    function hourSelect(label, from, to, chosen) {              // a list of hours: 0 to 23 for the opening hour, 1 to 24 for the closing hour
+      var sel = h('select', { 'aria-label': label });
+      for (var n = from; n <= to; n++) sel.appendChild(h('option', { value: String(n), text: hourText(n), selected: n === chosen }));
+      return sel;
+    }
     function skuNames(d, ids) {
       var by = {}; d.skus.forEach(function (s) { by[s.id] = s.name; });
       return (ids || []).map(function (id) { return by[id] || id; });
@@ -522,13 +528,38 @@
         });
       });
       var sent = num(d.today && d.today.people);
-      var intro = panel('Add a SKU', d.window || '', [
-        h('p', { class: 'note', text: 'On a working day, in that hour, everybody below a team leader gets a pop-up after marking attendance: one number box for each SKU of the team leader. ' +
+      var intro = panel('Add a SKU', '', [
+        h('p', { class: 'note', text: 'On a working day, in the submit time, everybody below a team leader gets a pop-up after marking attendance: one number box for each SKU of the team leader. ' +
           'It cannot be closed until the values are sent, and the phone\'s live location is saved with them. Every change here asks for your own password.' }),
         form, err,
         h('p', { class: 'note', text: 'Sent today: ' + plural(sent, 'person', 'people') + '. To see who sent what, open the Report.' })
       ]);
       ui.nameInput = input;
+
+      // the submit time (the hours people may send it)
+      var openNow = Number.isInteger(d.openHour) ? d.openHour : 13, closeNow = Number.isInteger(d.closeHour) ? d.closeHour : 14;
+      var fromSel = hourSelect('People can send from', 0, 23, openNow), toSel = hourSelect('People can send until', 1, 24, closeNow);
+      var tErr = errBox();
+      var tBtn = h('button', { type: 'submit', class: 'btn' }, [h('span', { text: 'Save time' })]);
+      var tForm = h('form', { class: 'sktime', novalidate: true }, [h('label', { class: 'af grow' }, [h('span', { text: 'From' }), fromSel]), h('label', { class: 'af grow' }, [h('span', { text: 'Until' }), toSel]), tBtn]);
+      [fromSel, toSel].forEach(function (x) { x.addEventListener('change', function () { tErr.hidden = true; }); });
+      tForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var o = Number(fromSel.value), c = Number(toSel.value);
+        if (c <= o) { fail(tErr, 'The closing hour must be later than the opening hour (the same day).'); return; }
+        if (o === openNow && c === closeNow) { ctx.toast('Nothing was changed.'); return; }
+        change(tBtn, tErr, { action: 'adminSetSkuHours', open: o, close: c }, { title: 'Submit time', sub: hourText(o) + ' to ' + hourText(c), verb: 'save the submit time', go: 'Save time' }, function (r) {
+          d.openHour = Number.isInteger(r.openHour) ? r.openHour : o; d.closeHour = Number.isInteger(r.closeHour) ? r.closeHour : c;
+          d.window = r.label || (hourText(o) + ' to ' + hourText(c));
+          K.data = null;                                          // the report is asked again (its hours changed)
+          ctx.toast('Submit time saved: ' + d.window + '.');
+          paintManage();
+        });
+      });
+      var timeCard = panel('Submit time', d.window || '', [
+        h('p', { class: 'note', text: 'People can send the mid day sales update only in these hours, on working days (not Friday, not a holiday), after marking attendance. The same day only. Phones follow a new time within half an hour, or when the app is opened again.' }),
+        tForm, tErr
+      ]);
 
       // the SKUs
       var list = h('ul', { class: 'skrows' });
@@ -545,7 +576,7 @@
       kids.push(body);
       var leadCard = panel('Team leaders', 'Press a name to choose the SKUs', kids);
       ui.leadBody = body;
-      var cards = [intro, skuCard, leadCard];
+      var cards = [timeCard, intro, skuCard, leadCard];
       cards.forEach(function (n) { man.appendChild(n); });
       paintLeaders();
       if (!M.shown) { ctx.rise(cards); M.shown = true; }

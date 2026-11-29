@@ -666,7 +666,7 @@ button.day[aria-pressed="true"] svg{stroke:var(--late-f)}
   .lvseg button{flex-direction:column;gap:3px;height:auto;padding:7px 4px;font-size:11.5px} .lvseg b{order:-1}
 }
 
-/* ---------- SKU report (sku.js) ---------- */
+/* ---------- Mid day sales update (sku.js) ---------- */
 #skuNav{display:flex;flex-direction:column;gap:3px;margin-top:14px}
 #skuItems{display:flex;flex-direction:column;gap:3px}
 .skform .lvseg{align-self:center}
@@ -691,8 +691,8 @@ table.skt .person{max-width:15rem}
 @media (max-width:380px){.skform .skseg button{flex-direction:row;height:38px;padding:0 10px;font-size:12.5px}}
 /* Manage SKUs (an admin): add, remove, and tick the SKUs of each team leader */
 .skmode{align-self:flex-start}
-.skadd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
-.skadd .btn{height:42px;flex:none}
+.skadd,.sktime{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
+.skadd .btn,.sktime .btn{height:42px;flex:none}
 .skrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .skrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);min-width:0}
 .skrow:last-child{border-bottom:0}
@@ -710,4 +710,4 @@ table.skt .person{max-width:15rem}
 .skck:hover{background:var(--wash)}
 .skck input{width:20px;height:20px;flex:none;accent-color:var(--accent);cursor:pointer}
 .skck span{min-width:0;overflow-wrap:anywhere}
-@media (max-width:480px){.skadd .af.grow{flex:1 1 100%}.skadd .btn{flex:1 1 100%}.skrow:not(.ask){flex-wrap:wrap}.skrow:not(.ask) .skrm{margin-left:auto}}
+@media (max-width:480px){.skadd .af.grow,.sktime .af.grow{flex:1 1 100%}.skadd .btn,.sktime .btn{flex:1 1 100%}.skrow:not(.ask){flex-wrap:wrap}.skrow:not(.ask) .skrm{margin-left:auto}}

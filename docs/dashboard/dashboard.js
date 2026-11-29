@@ -211,7 +211,7 @@
     try { if (el.dlg.open) el.dlg.close(); } catch (e) { /* not open */ }
     if (admin) admin.reset();                                 // closes its windows and forgets the 15-minute marker
     if (leaveP) leaveP.reset();                               // the leave applications and any picture are forgotten
-    if (skuP) skuP.reset();                                   // the SKU report is forgotten
+    if (skuP) skuP.reset();                                   // the Mid day sales update is forgotten
     closeNav(true);
     [el.kpis, el.kpis2, el.chart, el.legend, el.dayTable, el.people, el.meBody, el.dl, el.todayRow, el.notInList, el.dlgBody, el.scopes, el.adminItems, el.adminView, el.leaveItems, el.leaveView, el.skuItems, el.skuView].forEach(function (n) { if (n) clear(n); });
     show(el.adminNav, false); show(el.adminView, false); show(el.leaveNav, false); show(el.leaveView, false); show(el.skuNav, false); show(el.skuView, false);
@@ -530,7 +530,7 @@
     });
   }
 
-  /* ---------- The SKU report menu (sku.js) ---------- */
+  /* ---------- The Mid day sales update menu (sku.js; the SKU pop-up report) ---------- */
   var skuP = null;
   function skuAllowed() { return !!(skuP && S.flags.locks.indexOf('reports') < 0 && (canEveryone() || S.flags.isManager)); }     // an admin (everybody) or a manager (everybody below); the server refuses anybody else
   function buildSku() {
@@ -557,7 +557,7 @@
     show(el.skuView, true);
     skuP.show(notice);
   }
-  // The server says the SKU report (or "everybody") is not for the person any more: take away what is not allowed; go back to the reports when nothing is left.
+  // The server says the Mid day sales update (or "everybody") is not for the person any more: take away what is not allowed; go back to the reports when nothing is left.
   function skuLost(message, locks, why) {
     if (Array.isArray(locks)) S.flags.locks = locks;
     if (why === 'all') {
@@ -567,7 +567,7 @@
     if (S.scope === 'team' && !S.flags.isManager) S.scope = 'me';
     if (S.scope === 'all' && !canEveryone()) S.scope = S.flags.isManager ? 'team' : 'me';
     saveSession();
-    var was = S.view === 'sku', text = message || 'The SKU report is not available for you.';
+    var was = S.view === 'sku', text = message || 'The Mid day sales update is not available for you.';
     buildScopes(); buildSku(); buildLeave();
     if (was && skuAllowed()) { showSku(text); return; }          // still allowed for another reason: open it again with the new choices
     if (was) {

@@ -126,6 +126,7 @@ class AdminActivity : AppCompatActivity() {
             "targets" -> loadTargets()
             "sms" -> loadSms()
             "leave" -> loadLeaveQuota()
+            "sku" -> loadSku()
             "menu" -> loadMenuLayout()
             else -> loadApp()
         }
@@ -1259,6 +1260,182 @@ class AdminActivity : AppCompatActivity() {
             }
         })
         return cardOf(row)
+    }
+
+    // ---------- SKU (the mid day sales update pop-up, in the submit time the admin chose) ----------
+
+    private fun loadSku() {
+        val id = ++loadId
+        content.removeAllViews()
+        val status = note("Loading…")
+        content.addView(status)
+        api(JSONObject().put("action", "adminSkuList")) { res, err ->
+            if (id != loadId) return@api
+            content.removeView(status)
+            if (res == null) { content.addView(note(err ?: "Could not load the SKUs.")); return@api }
+            val skus = res.optJSONArray("skus") ?: JSONArray()
+            val leaders = res.optJSONArray("leaders") ?: JSONArray()
+            val names = HashMap<String, String>()
+            for (i in 0 until skus.length()) { val o = skus.getJSONObject(i); names[o.optString("id")] = o.optString("name") }
+            val today = res.optJSONObject("today")
+            val todayDate = today?.optString("date") ?: iso.format(Calendar.getInstance().time)
+
+            val info = column()
+            info.addView(label("📦  SKU values, ${res.optString("window")}", 16f, "#3E1D16", true))
+            info.addView(label("On a working day, in that hour, everybody below a team leader gets a pop-up after marking attendance: one number box for each SKU of the team leader. " +
+                "It cannot be closed until the values are sent, and the phone's live location is saved with them. Without GPS nothing is sent.", 13f, "#8A5F52", false).apply { setPadding(0, dp(4), 0, 0) })
+            info.addView(label("Sent today: ${today?.optInt("people") ?: 0} people", 13f, "#166534", true).apply { setPadding(0, dp(6), 0, 0) })
+            info.addView(chipButton("👁  See what people sent") { showSkuEntries(todayDate) })
+            content.addView(cardOf(info))
+
+            // The submit time: the hours people may send the values (the pop-up follows it). Same day only: the closing hour is later than the opening hour.
+            var sOpen = res.optInt("openHour", 13)
+            var sClose = res.optInt("closeHour", 14)
+            if (sOpen < 0 || sOpen > 23) sOpen = 13
+            if (sClose < 1 || sClose > 24 || sClose <= sOpen) sClose = sOpen + 1
+            val openList = (0..23).map { hourLabel(it) }
+            val closeList = (1..24).map { if (it == 24) "12:00 AM (midnight)" else hourLabel(it) }
+            val btnSOpen = chipButton("From: ${openList[sOpen]}  ▾") {}
+            val btnSClose = chipButton("Until: ${closeList[sClose - 1]}  ▾") {}
+            btnSOpen.setOnClickListener { PickerDialog.show(this, "People can send from", openList) { p -> sOpen = openList.indexOf(p); btnSOpen.text = "From: $p  ▾" } }
+            btnSClose.setOnClickListener { PickerDialog.show(this, "People can send until", closeList) { p -> sClose = closeList.indexOf(p) + 1; btnSClose.text = "Until: $p  ▾" } }
+            val msgTime = label("", 14f, "#DC2626", false)
+            val timeCol = column()
+            timeCol.addView(label("⏰  Submit time", 16f, "#3E1D16", true))
+            timeCol.addView(label("People can send the SKU values (the mid day sales update) only inside these hours, on working days. Now: ${res.optString("window")}. " +
+                "The closing hour must be later than the opening hour. Phones follow a new time within half an hour, or when the app is opened again.", 13f, "#8A5F52", false).apply { setPadding(0, dp(4), 0, 0) })
+            timeCol.addView(btnSOpen); timeCol.addView(btnSClose)
+            timeCol.addView(bigButton("💾  Save submit time") {
+                if (sClose <= sOpen) { msgTime.setTextColor(Pal.c("#DC2626")); msgTime.text = "The closing hour must be later than the opening hour."; return@bigButton }
+                msgTime.setTextColor(Pal.c("#8A5F52")); msgTime.text = "Saving…"
+                api(JSONObject().put("action", "adminSetSkuHours").put("open", sOpen).put("close", sClose)) { r, e ->
+                    if (r != null) { toast("Saved: ${r.optString("label")}"); loadSku() }
+                    else { msgTime.setTextColor(Pal.c("#DC2626")); msgTime.text = e ?: "Could not save." }
+                }
+            })
+            timeCol.addView(msgTime)
+            content.addView(cardOf(timeCol))
+
+            val add = column()
+            add.addView(label("Add a SKU", 16f, "#3E1D16", true))
+            val etName = field("SKU name (e.g. Milk 500g)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+            val msg = label("", 14f, "#DC2626", false)
+            add.addView(etName)
+            add.addView(bigButton("➕  Add SKU") {
+                val name = etName.text.toString().trim()
+                if (name.length < 2) { msg.text = "Enter the SKU name"; return@bigButton }
+                msg.setTextColor(Pal.c("#8A5F52")); msg.text = "Saving…"
+                api(JSONObject().put("action", "adminSkuAdd").put("name", name)) { r, e ->
+                    if (r != null) { toast("SKU added"); loadSku() }
+                    else { msg.setTextColor(Pal.c("#DC2626")); msg.text = e ?: "Could not add it." }
+                }
+            })
+            add.addView(msg)
+            content.addView(cardOf(add))
+
+            content.addView(heading("SKUs (${skus.length()})"))
+            if (skus.length() == 0) content.addView(emptyState("No SKU yet. Add the first one above.", "📦"))
+            for (i in 0 until skus.length()) content.addView(skuCard(skus.getJSONObject(i)))
+
+            content.addView(heading("TEAM LEADERS (tap one to choose his SKUs)"))
+            if (leaders.length() == 0) content.addView(emptyState("Nobody has a team yet.", "👥"))
+            for (i in 0 until leaders.length()) content.addView(skuLeaderCard(leaders.getJSONObject(i), skus, names))
+        }
+    }
+
+    private fun skuCard(o: JSONObject): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(8), dp(12))
+        }
+        row.addView(label("📦  " + o.optString("name"), 16f, "#3E1D16", true).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(this).apply {
+            text = "✕"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Pal.c("#DC2626"))
+            isClickable = true; isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            setOnClickListener {
+                AlertDialog.Builder(this@AdminActivity).setTitle("Remove this SKU?")
+                    .setMessage("${o.optString("name")}\n\nIt is taken away from every team leader. What people already sent stays in the sheet.")
+                    .setPositiveButton("Remove") { _, _ ->
+                        api(JSONObject().put("action", "adminSkuRemove").put("id", o.optString("id"))) { r, e ->
+                            if (r != null) loadSku() else toast(e ?: "Could not remove it")
+                        }
+                    }
+                    .setNegativeButton("Cancel", null).show()
+            }
+        })
+        return cardOf(row)
+    }
+
+    private fun skuLeaderCard(o: JSONObject, skus: JSONArray, names: Map<String, String>): View {
+        val ids = ArrayList<String>()
+        o.optJSONArray("skuIds")?.let { a -> for (i in 0 until a.length()) ids.add(a.optString(i)) }
+        val col = column()
+        col.addView(label(o.optString("name") + "  ·  " + o.optString("username"), 16f, "#3E1D16", true))
+        val team = o.optInt("team")
+        col.addView(label(if (team > 0) "$team people directly below" else "Nobody below yet", 13f, "#8A5F52", false))
+        col.addView(label(if (ids.isEmpty()) "No SKUs" else ids.joinToString("  ·  ") { names[it] ?: it }, 14f, if (ids.isEmpty()) "#8A5F52" else "#166534", ids.isNotEmpty()))
+        val card = cardOf(col)
+        card.isClickable = true
+        card.isFocusable = true
+        card.setOnClickListener { pickSkus(o, skus, ids) }
+        return card
+    }
+
+    /** The tick list of SKUs for one team leader (as many as needed); saving replaces his list. */
+    private fun pickSkus(leader: JSONObject, skus: JSONArray, have: List<String>) {
+        if (skus.length() == 0) { toast("Add a SKU first."); return }
+        val box = column()
+        box.addView(label("Everybody below him gets the ticked SKUs in the pop-up between 1 and 2 PM. Tick as many as needed.", 13f, "#8A5F52", false))
+        val checks = ArrayList<Pair<String, CheckBox>>()
+        for (i in 0 until skus.length()) {
+            val s = skus.getJSONObject(i)
+            val cb = CheckBox(this).apply { text = s.optString("name"); textSize = 15f; isChecked = have.contains(s.optString("id")) }
+            checks.add(Pair(s.optString("id"), cb))
+            box.addView(cb)
+        }
+        AlertDialog.Builder(this).setTitle("SKUs of " + leader.optString("name"))
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Save") { _, _ ->
+                val chosen = JSONArray()
+                for (pair in checks) if (pair.second.isChecked) chosen.put(pair.first)
+                api(JSONObject().put("action", "adminSkuAssign").put("leader", leader.optString("username")).put("skuIds", chosen)) { r, e ->
+                    if (r != null) { toast("Saved"); loadSku() } else toast(e ?: "Could not save")
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    /** What people sent on one day: name, time, the value of each SKU and the place it was sent from. */
+    private fun showSkuEntries(date: String) {
+        api(JSONObject().put("action", "adminSkuEntries").put("date", date)) { res, err ->
+            if (res == null) { toast(err ?: "Could not load."); return@api }
+            val people = res.optJSONArray("people") ?: JSONArray()
+            val sb = StringBuilder()
+            for (i in 0 until people.length()) {
+                val p = people.getJSONObject(i)
+                sb.append(p.optString("name")).append(" (").append(p.optString("username")).append(")  ·  ").append(p.optString("time")).append('\n')
+                val items = p.optJSONArray("items") ?: JSONArray()
+                val parts = ArrayList<String>()
+                for (k in 0 until items.length()) { val x = items.getJSONObject(k); parts.add(x.optString("sku") + ": " + x.optString("value")) }
+                sb.append(parts.joinToString("   ·   ")).append('\n')
+                sb.append("📍 ").append(p.optString("address").ifEmpty { "-" }).append("  (").append(p.optString("lat")).append(", ").append(p.optString("lng")).append(")\n\n")
+            }
+            val shown = try { nice.format(iso.parse(date)!!) } catch (e: Exception) { date }
+            AlertDialog.Builder(this).setTitle("SKU values · $shown")
+                .setMessage(if (people.length() == 0) "Nobody sent SKU values on this day." else "${people.length()} people\n\n$sb")
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Other day") { _, _ -> pickSkuDay() }
+                .show()
+        }
+    }
+
+    private fun pickSkuDay() {
+        val c = Calendar.getInstance()
+        DatePickerDialog(this, { _, y, m, d -> showSkuEntries(String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)) },
+            c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
     }
 
     // ---------- REPORT (attendance as an Excel file) ----------
