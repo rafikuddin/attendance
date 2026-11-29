@@ -7,6 +7,9 @@
  *   a table of every entry, and for one day the people who have not sent yet.
  * - pressing a person or an entry opens the details: the time, the values, the address the phone gave and a Google Maps link.
  * - the Excel button asks the server for the same report as an .xlsx file (sheets "Summary" and "Entries").
+ * - Manage SKUs (an admin only; the Admin panel must be open to the person, the server decides): add a SKU, remove a SKU and tick which SKUs each team leader gets, the same as
+ *   Admin Panel > SKU in the app (actions adminSkuList, adminSkuAdd, adminSkuRemove, adminSkuAssign). Every change asks for the admin's OWN password through the same question
+ *   the Admin panel uses (ctx.ask), so the password and the 15-minute marker are handled in one place; the server writes each change to the WebAdminLog sheet.
  * - What the server sends is put on the page as plain text only. No HTML is built from it and no style markup is written (the width of a bar is set through the element's
  *   style object, as for the bars on the report page, which the page's Content-Security-Policy allows). Nothing is stored on this device.
  */
@@ -16,21 +19,26 @@
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var ROWS_FIRST = 100;
+  var SKU_NAME_MAX = 40, SKU_PER_LEADER_MAX = 30;                // the same limits the server keeps
   var P = {
     box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
     down: 'M12 4v11M7 11l5 5 5-5M5 20h14', find: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM20 20l-4.2-4.2',
     back: 'M15 6l-6 6 6 6', go: 'M9 6l6 6-6 6',
-    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5V12l3 2', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5V12l3 2', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18'
   };
+  var PW_ERR = /Admin Panel (on the website )?is (locked|switched off)|switched off\. Please use the app|^Only an admin can do this/i;
   var VIEW = { id: 'sku', label: 'SKU report', title: 'SKU report', sub: '', icon: P.box };
 
   window.SBSkuFactory = function (ctx) {
     var h = ctx.h, clear = ctx.clear, host = ctx.host;
     var K = fresh();
     var ui = null;                                            // the parts that change: { form, out, ... }
+    var M = freshManage();                                    // Manage SKUs: { req, data, busy, q, draft, shown }
 
+    function freshManage() { return { req: 0, data: null, busy: false, q: '', draft: '', shown: false }; }
     function fresh() {
-      return { req: 0, notice: '', active: false, data: null, scope: '', period: 'today', from: '', to: '', tab: 'people', q: '', sort: { key: 'name', dir: 1 }, showAll: false, more: ROWS_FIRST, busy: false, file: false };
+      return { mode: 'report', req: 0, notice: '', active: false, data: null, scope: '', period: 'today', from: '', to: '', tab: 'people', q: '', sort: { key: 'name', dir: 1 }, showAll: false, more: ROWS_FIRST, busy: false, file: false };
     }
 
     /* ---------- small helpers ---------- */
@@ -66,6 +74,7 @@
         if (r.auth) { ctx.ended(); return { ok: false, ended: true }; }
         if (r.ok === false) {
           var e = String(r.error || '');
+          if (/^adminSku/.test(String(body.action)) && (r.locked === 'admin' || PW_ERR.test(e))) { ctx.adminLost(e || 'The Admin panel is not available for you.'); return { ok: false, lost: true, error: e }; }
           if (r.locked === 'reports' || /^The SKU report is for managers and admins/.test(e)) { ctx.lost(e || 'The SKU report is not available for you.', r.locks, 'page'); return { ok: false, lost: true, error: e }; }
           if (body.who === 'all' && (/^Only an admin can see everybody/.test(e) || /Admin Panel is locked/.test(e))) { ctx.lost(e, r.locks, 'all'); return { ok: false, lost: true, error: e }; }
         }
@@ -157,8 +166,21 @@
       var range = h('p', { class: 'fsum', 'aria-live': 'polite' });
       var form = h('form', { class: 'fbar glass skform', novalidate: true }, [seg, h('label', { class: 'fl' }, [h('span', { text: 'Period' }), period]), dates, go, xl, range]);
       var out = h('div', { class: 'rep sk' });
-      host.appendChild(form); host.appendChild(out);
-      ui = { form: form, out: out, seg: seg, period: period, from: from, to: to, dates: dates, go: go, xl: xl, range: range, search: null, listBody: null, listCard: null };
+      var wrap = h('div', { class: 'rep skrep' }, [form, out]);                 // the report: the choices and the answer
+      var man = h('div', { class: 'rep skman', hidden: true });                 // Manage SKUs
+      var modes = null;
+      if (canManage()) {
+        modes = h('div', { class: 'lvseg skmode', role: 'group', 'aria-label': 'What to do' });
+        [['report', 'Report'], ['manage', 'Manage SKUs']].forEach(function (m) {
+          var b = h('button', { type: 'button', 'data-mode': m[0], 'aria-pressed': m[0] === K.mode ? 'true' : 'false' }, [h('span', { text: m[1] })]);
+          b.addEventListener('click', function () { setMode(m[0]); });
+          modes.appendChild(b);
+        });
+        host.appendChild(modes);
+      } else K.mode = 'report';
+      host.appendChild(wrap); host.appendChild(man);
+      wrap.hidden = K.mode !== 'report'; man.hidden = K.mode !== 'manage';
+      ui = { form: form, out: out, wrap: wrap, man: man, modes: modes, seg: seg, period: period, from: from, to: to, dates: dates, go: go, xl: xl, range: range, search: null, listBody: null, listCard: null };
 
       period.addEventListener('change', function () {
         K.period = period.value; dates.hidden = K.period !== 'custom';
@@ -194,7 +216,7 @@
       ui.range.textContent = rangeText(d.from, d.to) + ' · ' + (d.scope === 'all' ? 'Everyone' : 'My team');
       sync();
       clear(ui.out);
-      ctx.head(VIEW.title, subFor(d.scope), VIEW.title);
+      if (K.mode === 'report') ctx.head(VIEW.title, subFor(d.scope), VIEW.title);
 
       // the numbers
       var tiles = h('div', { class: 'tiles auto sktiles' });
@@ -404,16 +426,254 @@
       ctx.openDlg(p.name, ctx.initials(p.name), [p.username, leaderOf(p) ? 'Team leader ' + leaderOf(p) : ''].filter(Boolean).join(' · '), body);
     }
 
+    /* ---------- Manage SKUs (an admin) ---------- */
+    function canManage() { return !!(ctx.canManage && ctx.canManage() && ctx.ask); }
+    function errBox() { return h('p', { class: 'lgm aerr', role: 'alert', hidden: true }); }
+    function fail(box, text) { box.textContent = text; box.hidden = false; }
+    function panel(title, small, kids) {
+      return h('section', { class: 'glass card panel' }, [h('div', { class: 'ph' }, [h('h2', { text: title }), small ? h('small', { text: small }) : null])].concat(kids || []));
+    }
+    function headFor() {
+      if (K.mode === 'manage') ctx.head('Manage SKUs', 'Add, remove and give SKUs to team leaders', 'Manage SKUs');
+      else ctx.head(VIEW.title, subFor(K.data ? K.data.scope : K.scope), VIEW.title);
+    }
+    function setMode(m) {
+      if (!ui || !ui.modes || K.mode === m) return;
+      if (m === 'manage' && !canManage()) return;
+      K.mode = m; say('');
+      Array.prototype.forEach.call(ui.modes.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-mode') === m ? 'true' : 'false'); });
+      ui.wrap.hidden = m !== 'report'; ui.man.hidden = m !== 'manage';
+      try { ctx.el.dlg.open && ctx.el.dlg.close(); } catch (e) { /* not open */ }
+      headFor();
+      if (m === 'manage') loadManage(false);
+      else if (!K.data && !K.busy) load(false);
+    }
+    function resetManage() { M.req++; M.data = null; M.busy = false; M.q = ''; M.draft = ''; M.shown = false; }
+
+    function loadManage(quiet) {
+      if (!ui) return;
+      var id = ++M.req;
+      if (!quiet || !M.data) { M.data = null; clear(ui.man); ui.man.appendChild(h('section', { class: 'glass card panel' }, [h('p', { class: 'note', text: 'Loading the SKUs…' })])); }
+      say('');
+      call({ action: 'adminSkuList' }, 60000).then(function (r) {
+        if (id !== M.req || !K.active || K.mode !== 'manage' || !ui) return;
+        if (r.ended || r.lost) return;
+        if (!r.ok || !Array.isArray(r.skus) || !Array.isArray(r.leaders)) {
+          if (!M.data) clear(ui.man);
+          say(r.error || 'The SKUs could not be loaded.', true);
+          return;
+        }
+        M.data = r; paintManage();
+      });
+    }
+
+    // One change: ask for the password (or use the marker), then show the answer. box = where a refusal is shown; done(r) runs on success.
+    function change(btn, box, body, opts, done) {
+      if (M.busy) return;
+      box.hidden = true; M.busy = true; btn.disabled = true;
+      var asked = M.req;
+      ctx.ask(body, opts).then(function (r) {
+        M.busy = false; btn.disabled = false;
+        if (!K.active || asked !== M.req) return;                 // the page was left meanwhile
+        if (r.cancelled || r.ended || r.lost) return;
+        if (!r.ok) {
+          fail(box, r.error || 'That did not work. Please try again.');
+          if (/Reload and try again/.test(String(r.error || ''))) loadManage(true);
+          return;
+        }
+        done(r);
+      });
+    }
+
+    function usedCounts(d) {
+      var used = {};
+      d.leaders.forEach(function (l) { (l.skuIds || []).forEach(function (id) { used[id] = (used[id] || 0) + 1; }); });
+      return used;
+    }
+    function skuNames(d, ids) {
+      var by = {}; d.skus.forEach(function (s) { by[s.id] = s.name; });
+      return (ids || []).map(function (id) { return by[id] || id; });
+    }
+
+    function paintManage() {
+      var d = M.data, man = ui && ui.man;
+      if (!d || !man) return;
+      clear(man);
+      var used = usedCounts(d);
+
+      // add a SKU
+      var err = errBox();
+      var input = h('input', { type: 'text', maxlength: String(SKU_NAME_MAX), autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. Milk 500g', 'aria-label': 'New SKU name', value: M.draft });
+      var addBtn = h('button', { type: 'submit', class: 'btn' }, [ctx.icon(P.plus), h('span', { text: 'Add SKU' })]);
+      var form = h('form', { class: 'skadd', novalidate: true }, [h('label', { class: 'af grow' }, [h('span', { text: 'New SKU name' }), input]), addBtn]);
+      input.addEventListener('input', function () { M.draft = input.value; err.hidden = true; });
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var name = input.value.replace(/\s+/g, ' ').trim();
+        if (name.length < 2 || name.length > SKU_NAME_MAX || !/^[A-Za-z0-9ঀ-৿]/.test(name)) { fail(err, 'Enter the SKU name: 2 to ' + SKU_NAME_MAX + ' characters, starting with a letter or a number.'); input.focus(); return; }
+        if (/[<>]/.test(name)) { fail(err, 'The name cannot have < or > in it.'); input.focus(); return; }
+        if (d.skus.some(function (s) { return same(s.name, name); })) { fail(err, name + ' is already in the list.'); input.focus(); return; }
+        change(addBtn, err, { action: 'adminSkuAdd', name: name }, { title: 'Add a SKU', sub: name, verb: 'add this SKU', go: 'Add SKU' }, function (r) {
+          M.draft = '';
+          if (Array.isArray(r.skus)) d.skus = r.skus; else d.skus.push({ id: String(r.id || name), name: name });
+          ctx.toast(name + ' was added to the list.');
+          paintManage();
+          try { ui.nameInput.focus(); } catch (e) { /* not ready */ }
+        });
+      });
+      var sent = num(d.today && d.today.people);
+      var intro = panel('Add a SKU', d.window || '', [
+        h('p', { class: 'note', text: 'On a working day, in that hour, everybody below a team leader gets a pop-up after marking attendance: one number box for each SKU of the team leader. ' +
+          'It cannot be closed until the values are sent, and the phone\'s live location is saved with them. Every change here asks for your own password.' }),
+        form, err,
+        h('p', { class: 'note', text: 'Sent today: ' + plural(sent, 'person', 'people') + '. To see who sent what, open the Report.' })
+      ]);
+      ui.nameInput = input;
+
+      // the SKUs
+      var list = h('ul', { class: 'skrows' });
+      d.skus.forEach(function (s) { list.appendChild(skuRow(s, used[s.id] || 0)); });
+      var skuCard = panel('SKUs', plural(d.skus.length, 'SKU', 'SKUs'), [list]);
+      if (!d.skus.length) list.parentNode.replaceChild(h('p', { class: 'note', text: 'No SKU yet. Add the first one above.' }), list);
+
+      // the team leaders
+      var search = h('input', { type: 'search', placeholder: 'Search a team leader', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search the team leaders', value: M.q });
+      var body = h('div', { class: 'skbody' });
+      search.addEventListener('input', function () { M.q = search.value; paintLeaders(); });
+      var kids = [];
+      if (d.leaders.length > 6) kids.push(h('div', { class: 'atools' }, [h('label', { class: 'psearch' }, [h('span', { class: 'sr', text: 'Search the team leaders' }), ctx.icon(P.find), search])]));
+      kids.push(body);
+      var leadCard = panel('Team leaders', 'Press a name to choose the SKUs', kids);
+      ui.leadBody = body;
+      var cards = [intro, skuCard, leadCard];
+      cards.forEach(function (n) { man.appendChild(n); });
+      paintLeaders();
+      if (!M.shown) { ctx.rise(cards); M.shown = true; }
+    }
+
+    function skuRow(s, n) {
+      var li = h('li', { class: 'skrow' });
+      var useText = n ? 'Given to ' + plural(n, 'team leader', 'team leaders') : 'Not given to any team leader yet';
+      function normal(focus) {
+        clear(li); li.classList.remove('ask');
+        var rm = h('button', { type: 'button', class: 'btn alt small skrm', 'aria-label': 'Remove ' + s.name }, [ctx.icon(P.x), h('span', { text: 'Remove' })]);
+        rm.addEventListener('click', confirm);
+        li.appendChild(h('span', { class: 'skname' }, [h('span', { class: 'skn', text: s.name }), h('small', { text: useText })]));
+        li.appendChild(rm);
+        if (focus) { try { rm.focus(); } catch (e) { /* hidden */ } }
+      }
+      function confirm() {
+        clear(li); li.classList.add('ask');
+        var e = errBox();
+        var yes = h('button', { type: 'button', class: 'btn danger small', text: 'Yes, remove' });
+        var no = h('button', { type: 'button', class: 'btn alt small', text: 'Cancel' });
+        li.appendChild(h('p', { class: 'note', text: 'Remove ' + s.name + '? ' + (n ? 'It is taken away from ' + plural(n, 'team leader', 'team leaders') + '.' : 'No team leader has it.') + ' What people already sent stays in the reports.' }));
+        li.appendChild(e);
+        li.appendChild(h('div', { class: 'arow tight' }, [yes, no]));
+        no.addEventListener('click', function () { normal(true); });
+        yes.addEventListener('click', function () {
+          change(yes, e, { action: 'adminSkuRemove', id: s.id }, { title: 'Remove a SKU', sub: s.name, verb: 'remove this SKU', go: 'Remove SKU' }, function (r) {
+            var d = M.data;
+            d.skus = Array.isArray(r.skus) ? r.skus : d.skus.filter(function (x) { return x.id !== s.id; });
+            d.leaders.forEach(function (l) { l.skuIds = (l.skuIds || []).filter(function (id) { return id !== s.id; }); });
+            d.leaders = d.leaders.filter(function (l) { return num(l.team) > 0 || (l.skuIds || []).length; });     // the list holds team leaders and anybody who still has SKUs
+            ctx.toast(s.name + ' was removed.');
+            paintManage();
+          });
+        });
+        try { no.focus(); } catch (x) { /* hidden */ }
+      }
+      normal(false);
+      return li;
+    }
+
+    function paintLeaders() {
+      var d = M.data, body = ui && ui.leadBody;
+      if (!d || !body) return;
+      clear(body);
+      var q = M.q.trim().toLowerCase();
+      var rows = d.leaders.filter(function (l) { return !q || (l.name + ' ' + l.username).toLowerCase().indexOf(q) >= 0; });
+      if (!d.leaders.length) { body.appendChild(h('p', { class: 'note', text: 'Nobody has a team yet.' })); return; }
+      if (!rows.length) { body.appendChild(h('p', { class: 'note', text: 'Nobody matches.' })); return; }
+      var ul = h('ul', { class: 'dlist' });
+      rows.forEach(function (l) {
+        var ids = l.skuIds || [], names = skuNames(d, ids);
+        var b = h('button', { type: 'button', class: 'drow', 'data-leader': l.username }, [
+          h('span', { class: 'av', 'aria-hidden': 'true', text: ctx.initials(l.name) }),
+          h('span', { class: 'dn' }, [l.name, h('small', { text: l.username + ' · ' + (num(l.team) > 0 ? plural(num(l.team), 'person', 'people') + ' directly below' : 'Nobody below yet') }),
+            h('small', { class: ids.length ? 'sks' : '', text: ids.length ? names.join(' · ') : 'No SKUs' })]),
+          h('span', { class: 'dc' }, [h('b', { text: String(ids.length) }), h('small', { text: ids.length === 1 ? 'SKU' : 'SKUs' })])
+        ]);
+        b.addEventListener('click', function () { openLeader(l); });
+        ul.appendChild(h('li', null, [b]));
+      });
+      body.appendChild(ul);
+      body.appendChild(h('p', { class: 'note', text: 'A team leader with no SKUs: nobody below is asked. One team leader can have up to ' + SKU_PER_LEADER_MAX + ' SKUs.' }));
+    }
+
+    // The tick list of SKUs for one team leader; saving replaces the list.
+    function openLeader(l) {
+      var d = M.data, body = h('div', { class: 'skpickbox' });
+      var sub = [l.username, num(l.team) > 0 ? plural(num(l.team), 'person', 'people') + ' below' : 'Nobody below yet'].join(' · ');
+      if (!d.skus.length) {
+        body.appendChild(h('p', { class: 'note', text: 'There is no SKU yet. Add a SKU first, then come back to choose it for ' + l.name + '.' }));
+        ctx.openDlg('SKUs of ' + l.name, ctx.initials(l.name), sub, body);
+        return;
+      }
+      body.appendChild(h('p', { class: 'note', text: 'Everybody below ' + l.name + ' gets the ticked SKUs in the pop-up, ' + (d.window || '1:00 PM to 2:00 PM') + ' on working days. Tick as many as needed (up to ' + SKU_PER_LEADER_MAX + ').' }));
+      var have = l.skuIds || [], checks = [];
+      var count = h('span', { class: 'skcount', 'aria-live': 'polite' });
+      function recount() { var n = checks.filter(function (c) { return c.checked; }).length; count.textContent = plural(n, 'SKU', 'SKUs') + ' ticked'; }
+      var ul = h('ul', { class: 'skpick' });
+      d.skus.forEach(function (s) {
+        var cb = h('input', { type: 'checkbox', value: s.id, checked: have.indexOf(s.id) >= 0 });
+        cb.addEventListener('change', recount);
+        checks.push(cb);
+        ul.appendChild(h('li', null, [h('label', { class: 'skck' }, [cb, h('span', { text: s.name })])]));
+      });
+      var clearAll = h('button', { type: 'button', class: 'lnk', text: 'Clear all' });
+      clearAll.addEventListener('click', function () { checks.forEach(function (c) { c.checked = false; }); recount(); });
+      var tools = [count];
+      if (d.skus.length <= SKU_PER_LEADER_MAX) {
+        var tickAll = h('button', { type: 'button', class: 'lnk', text: 'Tick all' });
+        tickAll.addEventListener('click', function () { checks.forEach(function (c) { c.checked = true; }); recount(); });
+        tools.push(tickAll);
+      }
+      tools.push(clearAll);
+      var err = errBox();
+      var save = h('button', { type: 'button', class: 'btn' }, [h('span', { text: 'Save SKUs' })]);
+      var cancel = h('button', { type: 'button', class: 'btn alt', text: 'Cancel' });
+      cancel.addEventListener('click', function () { try { ctx.el.dlg.close(); } catch (e) { /* closed */ } });
+      save.addEventListener('click', function () {
+        var ids = checks.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        if (ids.length > SKU_PER_LEADER_MAX) { fail(err, 'One team leader can have up to ' + SKU_PER_LEADER_MAX + ' SKUs.'); return; }
+        if (ids.length === have.length && ids.every(function (id) { return have.indexOf(id) >= 0; })) { try { ctx.el.dlg.close(); } catch (e) { /* closed */ } ctx.toast('Nothing was changed.'); return; }
+        change(save, err, { action: 'adminSkuAssign', leader: l.username, skuIds: ids }, { title: 'SKUs of ' + l.name, sub: l.username, verb: 'save these SKUs', go: 'Save SKUs' }, function (r) {
+          l.skuIds = Array.isArray(r.skuIds) ? r.skuIds : ids;
+          try { ctx.el.dlg.close(); } catch (e) { /* closed */ }
+          ctx.toast(l.skuIds.length ? 'SKUs saved for ' + l.name + '.' : 'All SKUs were taken away from ' + l.name + '.');
+          paintManage();
+        });
+      });
+      body.appendChild(h('div', { class: 'skticks' }, tools));
+      body.appendChild(ul);
+      body.appendChild(err);
+      body.appendChild(h('div', { class: 'arow' }, [cancel, save]));
+      recount();
+      ctx.openDlg('SKUs of ' + l.name, ctx.initials(l.name), sub, body);
+    }
+
     /* ---------- the way in from the page ---------- */
     function show(notice) {
-      K.active = true; K.notice = notice || ''; K.data = null; K.busy = false; K.file = false;
+      K.active = true; K.notice = notice || ''; K.data = null; K.busy = false; K.file = false; K.mode = 'report';
+      resetManage();
       clear(host); ui = null; say('');
       build();
       ctx.head(VIEW.title, subFor(K.scope), VIEW.title);
       load(false);
     }
-    function refresh() { if (K.active && ui) load(!!K.data); }
-    function leave() { K.active = false; K.req++; K.data = null; K.busy = false; K.file = false; ui = null; clear(host); }
+    function refresh() { if (!K.active || !ui) return; if (K.mode === 'manage') loadManage(!!M.data); else load(!!K.data); }
+    function leave() { K.active = false; K.req++; K.data = null; K.busy = false; K.file = false; K.mode = 'report'; resetManage(); ui = null; clear(host); }
     function reset() { leave(); K = fresh(); try { if (ctx.el.dlg.open) ctx.el.dlg.close(); } catch (e) { /* not open */ } }
     return { view: VIEW, show: show, refresh: refresh, leave: leave, reset: reset };
   };

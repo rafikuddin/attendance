@@ -689,3 +689,25 @@ table.skt .person{max-width:15rem}
 @media (max-width:760px){.skform .skxl{flex:1 1 100%}.skform .skseg{flex:1 1 100%;width:100%}.skform .skseg button{flex:1 1 0}}
 @media (max-width:480px){.skform .fsum{flex-basis:100%}.sktiles .tile .val{font-size:28px}}
 @media (max-width:380px){.skform .skseg button{flex-direction:row;height:38px;padding:0 10px;font-size:12.5px}}
+/* Manage SKUs (an admin): add, remove, and tick the SKUs of each team leader */
+.skmode{align-self:flex-start}
+.skadd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
+.skadd .btn{height:42px;flex:none}
+.skrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.skrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);min-width:0}
+.skrow:last-child{border-bottom:0}
+.skrow.ask{flex-direction:column;align-items:stretch;gap:10px}
+.skrow.ask .note{margin:0}
+.skname{display:flex;flex-direction:column;gap:2px;min-width:0}
+.skname small{font-size:11px;line-height:1.3;color:var(--faint)}
+.skrm{flex:none}
+.drow .dn small.sks{color:var(--good)}
+.skpickbox{display:flex;flex-direction:column;gap:12px}
+.skticks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.skcount{font-size:12px;color:var(--mut);margin-right:auto}
+.skpick{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:min(46dvh,420px);overflow:auto}
+.skck{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
+.skck:hover{background:var(--wash)}
+.skck input{width:20px;height:20px;flex:none;accent-color:var(--accent);cursor:pointer}
+.skck span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:480px){.skadd .af.grow{flex:1 1 100%}.skadd .btn{flex:1 1 100%}.skrow:not(.ask){flex-wrap:wrap}.skrow:not(.ask) .skrm{margin-left:auto}}

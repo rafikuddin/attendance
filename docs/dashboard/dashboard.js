@@ -464,6 +464,9 @@
       $$('.mi', el.menu).forEach(function (x) { var on = x.getAttribute('data-scope') === S.scope; x.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) sel = x; });
       if (sel) slidePill(sel, true);
       backToReports();
+    } else if (S.view === 'sku' && skuAllowed()) {               // on the SKU page: it opens again without Manage SKUs and says why
+      var why = S.notice; S.notice = ''; closeWin(); try { el.pwDlg.open && el.pwDlg.close(); } catch (e) { /* not open */ }
+      showSku(why);
     } else { showMsg(S.notice, true); S.notice = ''; }
   }
   /* ---------- The Leave applications menu (leave.js) ---------- */
@@ -578,6 +581,8 @@
     skuP = window.SBSkuFactory({
       h: h, clear: clear, api: api, toast: toast, el: el, host: el.skuView, icon: icon, initials: initials, openDlg: openDlg, kv: kv, placeRows: placeRows, clock: clock, saveXlsx: saveXlsx,
       today: dhakaToday, canAll: canEveryone, canTeam: function () { return !!S.flags.isManager; },
+      canManage: function () { return adminAllowed(); }, ask: function (body, opts) { return admin ? admin.ask(body, opts) : Promise.resolve({ ok: false, error: 'The Admin panel is not available.' }); },
+      adminLost: function (m) { if (S.token) adminLost(m); },
       msg: showMsg, ended: function () { if (S.token) sessionEnded(); }, lost: function (m, l, why) { if (S.token) skuLost(m, l, why); }, rise: rise,
       head: function (title, sub, docTitle) { setTitle(docTitle); el.sub.textContent = sub || ''; document.title = docTitle + ' · SAM BOND Reports'; }
     });

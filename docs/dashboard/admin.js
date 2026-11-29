@@ -6,6 +6,7 @@
  * - The server writes every change made from the website to the WebAdminLog sheet (who, what, when, never a password).
  * - What the server sends is put on the page as plain text only. No HTML is built from it and nothing here writes inline style.
  * - Not here (the app only): app updates, downloads, targets, products and orders, SMS, e-mail, surveys, profile edits, manual-entry dates.
+ * - The SKU page (sku.js, Manage SKUs) uses this file's password question (ask), so the password and its 15-minute marker are handled in one place.
  */
 (function () {
   'use strict';
@@ -656,6 +657,7 @@
       pw = null; strip = null;
       hideDlg(el.pwDlg); hideDlg(el.adDlg); clear(el.adBody); clear(host); el.pwInput.value = '';
     }
-    return { views: VIEWS, show: show, refresh: refresh, leave: leave, reset: reset, current: function () { return A.view; } };
+    return { views: VIEWS, show: show, refresh: refresh, leave: leave, reset: reset, current: function () { return A.view; },
+      ask: ask };                                              // the password question, also used by the SKU page (Manage SKUs)
   };
 })();
