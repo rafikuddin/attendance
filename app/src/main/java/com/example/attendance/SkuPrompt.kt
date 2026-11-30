@@ -37,7 +37,7 @@ import java.util.TimeZone
 object SkuPrompt {
     private const val PERMISSION_CODE = 7421
     private const val THROTTLE_MS = 15_000L
-    private const val HOURS_REFRESH_MS = 30 * 60_000L      // an admin can change the hours: after this long the server is asked again
+    private const val HOURS_REFRESH_MS = 10 * 60_000L      // a safety net: the Home and Attendance answers carry the hours (see learn), but if they did not, the server is asked again after this long
 
     // The hours the server last told us (1 PM to 2 PM until it says otherwise). The server decides every time; these only save needless requests.
     private var openHour = 13
@@ -61,8 +61,19 @@ object SkuPrompt {
     }
 
     /**
+     * The Home and Attendance answers carry the submit time ("sku": openHour, closeHour), so a change an admin makes is known the next time either screen
+     * opens. Call this with that part of the answer before [maybeAsk].
+     */
+    fun learn(sku: JSONObject?) {
+        if (sku == null) return
+        val o = sku.optInt("openHour", -1)
+        val c = sku.optInt("closeHour", -1)
+        if (o in 0..23 && c in 1..24 && o < c) { openHour = o; closeHour = c; hoursAt = SystemClock.elapsedRealtime() }
+    }
+
+    /**
      * True inside the submit time on the clock of Bangladesh (the phone's own time zone does not matter). The hours come from the server's last answer;
-     * before the first answer, and again every half hour, the server is asked in any case, because an admin may have changed them.
+     * before the first answer, and again after a few minutes without one, the server is asked in any case, because an admin may have changed them.
      */
     private fun inWindow(): Boolean {
         val stale = hoursAt == 0L || SystemClock.elapsedRealtime() - hoursAt > HOURS_REFRESH_MS

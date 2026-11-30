@@ -1303,7 +1303,7 @@ class AdminActivity : AppCompatActivity() {
             val timeCol = column()
             timeCol.addView(label("⏰  Submit time", 16f, "#3E1D16", true))
             timeCol.addView(label("People can send the SKU values (the mid day sales update) only inside these hours, on working days. Now: ${res.optString("window")}. " +
-                "The closing hour must be later than the opening hour. Phones follow a new time within half an hour, or when the app is opened again.", 13f, "#8A5F52", false).apply { setPadding(0, dp(4), 0, 0) })
+                "The closing hour must be later than the opening hour. Phones know a new time the next time Home or Attendance opens.", 13f, "#8A5F52", false).apply { setPadding(0, dp(4), 0, 0) })
             timeCol.addView(btnSOpen); timeCol.addView(btnSClose)
             timeCol.addView(bigButton("💾  Save submit time") {
                 if (sClose <= sOpen) { msgTime.setTextColor(Pal.c("#DC2626")); msgTime.text = "The closing hour must be later than the opening hour."; return@bigButton }

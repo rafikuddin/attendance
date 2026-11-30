@@ -557,7 +557,7 @@
         });
       });
       var timeCard = panel('Submit time', d.window || '', [
-        h('p', { class: 'note', text: 'People can send the mid day sales update only in these hours, on working days (not Friday, not a holiday), after marking attendance. The same day only. Phones follow a new time within half an hour, or when the app is opened again.' }),
+        h('p', { class: 'note', text: 'People can send the mid day sales update only in these hours, on working days (not Friday, not a holiday), after marking attendance. The same day only. Phones know a new time the next time Home or Attendance opens.' }),
         tForm, tErr
       ]);
 

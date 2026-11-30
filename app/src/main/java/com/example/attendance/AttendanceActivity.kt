@@ -451,6 +451,7 @@ class AttendanceActivity : AppCompatActivity() {
                 ResponseCache.remove(this, ResponseCache.homeKey(session.username), ResponseCache.calKey(session.username))
                 Reminders.clearSelf(this)   // the "mark your attendance" reminder is no longer needed
                 Tracking.noteAttendance(this)      // movement tracking may start now (loadTodayStatus below does it)
+                SkuPrompt.resetThrottle()          // 1-2 PM: the SKU pop-up may be due right now (loadTodayStatus below asks)
                 photoFile?.delete()   // the selfie now lives on the server; don't keep a copy on the phone
                 meterFile?.delete()   // so does the car meter picture
                 val meterLine = if (res.optBoolean("meter"))
@@ -554,8 +555,10 @@ class AttendanceActivity : AppCompatActivity() {
             showTodayDetail(todayRecord)
             if (forDate == null) Tracking.syncFrom(this, res, todayRecord)      // movement tracking starts right after the attendance (and ends with the Day End)
             LateReason.bind(this, findViewById(R.id.atLateReason), todayRecord)
+            SkuPrompt.learn(res.optJSONObject("sku"))          // the submit time the admin chose (the pop-up follows it)
             if (todayLate && todayRecord?.optString("lateReason")?.isEmpty() == true && forDate == null)
                 LateReason.require(this) { loadTodayStatus() }          // still no reason for today's late attendance
+            else if (todayRecord != null && forDate == null) SkuPrompt.maybeAsk(this)    // 1-2 PM on a working day: the SKU pop-up
             // A driver who has marked attendance and has not sent the day end yet gets the Day End step (see isEndMode()).
             // The row the day end belongs to: today's, or yesterday's while there is no attendance for today yet (the server says which: dayEndFor).
             val de = res.optJSONObject("dayEndFor")

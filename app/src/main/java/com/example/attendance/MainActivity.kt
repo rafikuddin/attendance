@@ -615,8 +615,10 @@ class MainActivity : AppCompatActivity() {
             showTodayDetail(todayRecord, res.optBoolean("driver"))
             Tracking.syncFrom(this, res, todayRecord)          // movement tracking (only when an admin ticked it for this person)
             LateReason.bind(this, findViewById(R.id.tvLateReason), todayRecord)
+            SkuPrompt.learn(res.optJSONObject("sku"))          // the submit time the admin chose (the pop-up follows it)
             if (todayLate && todayRecord?.optString("lateReason")?.isEmpty() == true)
                 LateReason.require(this) { loadStatus() }          // late today and no reason yet: compulsory
+            else if (todayRecord != null) SkuPrompt.maybeAsk(this)    // 1-2 PM on a working day: the SKU pop-up (the server decides; it asks only inside that hour)
             hideBalanceForDriver(res.optBoolean("driver"))
             res.optJSONArray("balance")?.let { showBalance(it) }
             // A night is named by the date its evening started, so between midnight and 6 AM "tonight" is still yesterday's date.
