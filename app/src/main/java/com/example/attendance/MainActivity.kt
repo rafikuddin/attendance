@@ -219,6 +219,7 @@ class MainActivity : AppCompatActivity() {
         val bell = findViewById<TextView>(R.id.tvBellBadge)
         val unread = if (bell.visibility == android.view.View.VISIBLE) (bell.text.toString().toIntOrNull() ?: 0) else 0
         items.add(SideItem("🏠", "Home", "Menu", current = true) { })
+        items.add(SideItem("📦", "MDS (Mid day sales update)", "Menu") { SkuPrompt.openFromMenu(this) })      // no key: always shown, right under Home (left of Attendance in the bottom bar)
         items.add(SideItem("📸", "Attendance", "Menu", locked = isLocked("attendance"), key = "attendance") { open(AttendanceActivity::class.java) })
         items.add(SideItem("🌴", "Leave", "Menu", locked = isLocked("leave"), key = "leave") { open(LeaveActivity::class.java) })
         items.add(SideItem("🌙", "Night Hold", "Menu", locked = isLocked("night"), key = "night") { open(NightHoldActivity::class.java) })

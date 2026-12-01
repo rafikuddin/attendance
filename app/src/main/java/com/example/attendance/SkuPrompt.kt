@@ -45,6 +45,7 @@ object SkuPrompt {
     private var hoursAt = 0L
 
     private var checking = false
+    private var checkingAt = 0L
     private var lastCheckAt = 0L
     private var dialog: AlertDialog? = null
     private var owner: AppCompatActivity? = null
@@ -82,6 +83,9 @@ object SkuPrompt {
         return h >= openHour && h < closeHour
     }
 
+    /** A question to the server is on its way. (If its answer never comes back, for instance when the sign-in ended, this clears itself after 90 seconds instead of blocking the pop-up for good.) */
+    private fun isChecking(): Boolean = checking && SystemClock.elapsedRealtime() - checkingAt < 90_000L
+
     private fun isShowing(): Boolean {
         val d = dialog ?: return false
         val o = owner ?: return false
@@ -96,11 +100,12 @@ object SkuPrompt {
      * pop-up must show (working day, attendance marked, SKUs set for the team leader, not sent yet) and shows it.
      */
     fun maybeAsk(act: AppCompatActivity) {
-        if (act.isFinishing || act.isDestroyed || checking || isShowing() || !inWindow()) return
+        if (act.isFinishing || act.isDestroyed || isChecking() || isShowing() || !inWindow()) return
         val now = SystemClock.elapsedRealtime()
         if (lastCheckAt != 0L && now - lastCheckAt < THROTTLE_MS) return
         lastCheckAt = now
         checking = true
+        checkingAt = now
         act.api(JSONObject().put("action", "skuToday")) { res, _ ->
             checking = false
             if (res != null) {                                   // learn the hours the admin chose (an older server sends none: 1 PM to 2 PM)
@@ -116,7 +121,49 @@ object SkuPrompt {
         }
     }
 
-    private fun show(act: AppCompatActivity, skus: JSONArray, leader: String, secondsLeft: Int, window: String) {
+    /**
+     * The MDS menu (bottom bar and side menu): asks the server now and opens the form, or says why it cannot open (not the time yet, a day off, no SKUs for you,
+     * already sent, attendance not marked). Unlike the automatic pop-up this one can be closed; the automatic pop-up comes back until the update is sent.
+     */
+    fun openFromMenu(act: AppCompatActivity) {
+        if (act.isFinishing || act.isDestroyed || isShowing()) return
+        if (isChecking()) { act.oToast("Checking… one moment."); return }
+        checking = true
+        checkingAt = SystemClock.elapsedRealtime()
+        lastCheckAt = checkingAt
+        act.api(JSONObject().put("action", "skuToday")) { res, err ->
+            checking = false
+            if (act.isFinishing || act.isDestroyed) return@api
+            if (res == null) { tell(act, err ?: "Could not reach the server. Check your internet and try again.", false); return@api }
+            learn(res)
+            val skus = res.optJSONArray("skus")
+            if (res.optBoolean("show") && skus != null && skus.length() > 0) {
+                if (!isShowing()) show(act, skus, res.optString("leader"), res.optInt("secondsLeft", 3600), res.optString("window", "1:00 PM to 2:00 PM"), true)
+                return@api
+            }
+            val window = res.optString("window", "1:00 PM to 2:00 PM")
+            val text = when (res.optString("reason")) {
+                "closed" -> "The Mid day sales update can be sent only between $window (Bangladesh time). It is not open now."
+                "off" -> "Today is a day off (Friday or a holiday), so no Mid day sales update is needed."
+                "none" -> "There are no SKUs to fill in for you. Your team leader has no SKUs yet: ask your admin (Admin Panel > SKU)."
+                "done" -> "✅ You already sent today's Mid day sales update" + res.optString("doneTime").let { if (it.isEmpty()) "." else " ($it)." }
+                "noAttendance" -> "Mark your attendance first, then open MDS again."
+                else -> "The Mid day sales update is not available now."
+            }
+            tell(act, text, res.optString("reason") == "noAttendance")
+        }
+    }
+
+    private fun tell(act: AppCompatActivity, text: String, offerAttendance: Boolean) {
+        val b = AlertDialog.Builder(act).setTitle("📦 MDS · Mid day sales update").setMessage(text).setPositiveButton("OK", null)
+        if (offerAttendance && act !is AttendanceActivity) b.setNeutralButton("Mark attendance") { _, _ ->
+            act.startActivity(Intent(act, AttendanceActivity::class.java))
+            if (act !is MainActivity) act.finish()
+        }
+        b.show()
+    }
+
+    private fun show(act: AppCompatActivity, skus: JSONArray, leader: String, secondsLeft: Int, window: String, closable: Boolean = false) {
         cleanup?.invoke()
         val handler = Handler(Looper.getMainLooper())
         val ids = ArrayList<String>()
@@ -125,7 +172,7 @@ object SkuPrompt {
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(act.dp(20), act.dp(8), act.dp(20), 0) }
         col.addView(TextView(act).apply {
             text = "Enter today's value for every SKU" + (if (leader.isNotEmpty()) " of $leader's team" else "") +
-                ".\n\n📍 Your live location is saved with it, so keep GPS ON. This is required: it cannot be closed until it is sent."
+                ".\n\n📍 Your live location is saved with it, so keep GPS ON." + (if (closable) "" else " This is required: it cannot be closed until it is sent.")
             textSize = 14f
         })
         val left = TextView(act).apply { textSize = 14f; setTypeface(null, Typeface.BOLD); setPadding(0, act.dp(10), 0, 0) }
@@ -150,9 +197,10 @@ object SkuPrompt {
 
         val dlg = AlertDialog.Builder(act).setTitle("📦 SKU values ($window)")
             .setView(ScrollView(act).apply { addView(col) })
-            .setCancelable(false)
+            .setCancelable(closable)
             .setPositiveButton("Submit", null)
             .setNeutralButton("GPS settings", null)
+            .apply { if (closable) setNegativeButton("Close", null) }
             .create()
         dlg.setCanceledOnTouchOutside(false)
         dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

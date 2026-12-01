@@ -107,6 +107,14 @@ fun AppCompatActivity.setupBottomNav(active: Tab?) {
             }
         }
     }
+    // MDS (the mid day sales update) sits left of Attendance. It is not a screen: it opens the form on top of the screen you are on (or tells why it cannot).
+    findViewById<LinearLayout>(R.id.navMds)?.let { item ->
+        item.visibility = View.VISIBLE
+        item.getChildAt(0).background = null
+        (item.getChildAt(1) as TextView).alpha = 0.6f
+        (item.getChildAt(2) as TextView).apply { setTextColor(Pal.tintIfBrand(ContextCompat.getColor(this@setupBottomNav, R.color.muted))); setTypeface(null, Typeface.NORMAL) }
+        item.setOnClickListener { SkuPrompt.openFromMenu(this) }
+    }
 }
 
 /**
