@@ -711,3 +711,29 @@ table.skt .person{max-width:15rem}
 .skck input{width:20px;height:20px;flex:none;accent-color:var(--accent);cursor:pointer}
 .skck span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:480px){.skadd .af.grow,.sktime .af.grow{flex:1 1 100%}.skadd .btn,.sktime .btn{flex:1 1 100%}.skrow:not(.ask){flex-wrap:wrap}.skrow:not(.ask) .skrm{margin-left:auto}}
+
+/* ---------- Shared locations (track.js) ---------- */
+#locNav{display:flex;flex-direction:column;gap:3px;margin-top:14px}
+#locItems{display:flex;flex-direction:column;gap:3px}
+.locform .locday{display:flex;align-items:flex-end;gap:8px;flex-wrap:nowrap;flex:none}
+.locform .locday .fl{flex:0 1 170px}
+.locform .btn{height:40px;padding:0 16px}
+.locform .btn.locstep{padding:0 12px}
+.locform .btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.locform .btn:disabled{opacity:.45;cursor:default}
+.loclist{margin:0}
+.locrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-width:0}
+.locrow:last-child{border-bottom:0}
+.locrow .locmain{flex:1 1 auto;min-width:0;width:auto}
+.locrow .locmap{flex:none;padding:6px 12px;font-size:12px}
+.maplink.locmap{background:var(--wash);color:var(--ink);border:1px solid var(--field-line)}
+.maplink.locmap:hover{background:var(--wash2);filter:none}
+.locpt .dc{max-width:none}
+.loclinks{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.locsk{display:block;width:100%;max-width:420px;height:auto;border-radius:18px;background:var(--wash);margin:8px 0 6px}
+.locsk polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.locsk .ld{fill:var(--accent);opacity:.75}
+.locsk .ls{fill:var(--good-f);stroke:var(--card);stroke-width:2}
+.locsk .le{fill:var(--bad-f);stroke:var(--card);stroke-width:2}
+@media (max-width:760px){.locform .locday{flex:1 1 100%;flex-wrap:wrap}.locform .locday .fl{flex:1 1 120px}}
+@media (max-width:520px){.locrow{flex-wrap:wrap}.locrow .locmain{flex:1 1 100%}.locrow .locmap{margin:0 0 8px 55px}.locform .locday .btn:not(.locstep){flex:1 1 auto}}

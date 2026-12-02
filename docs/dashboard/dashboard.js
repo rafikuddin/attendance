@@ -185,7 +185,7 @@
    'title', 'sub', 'until', 'paceT', 'paceBar', 'controls', 'scopes', 'period', 'dates', 'from', 'to', 'show', 'refresh', 'msg', 'toast',
    'report', 'range', 'todayCard', 'todayDate', 'todayRow', 'notIn', 'notInSum', 'notInList', 'kpis', 'kpis2', 'chartCard', 'legend', 'chart', 'readout', 'dayMore', 'dayTable',
    'peopleCard', 'search', 'people', 'peopleNote', 'more', 'meCard', 'meTitle', 'meBody', 'dlCard', 'dl', 'dlg', 'dlgAv', 'dlgTitle', 'dlgSub', 'dlgBody', 'dlgClose',
-   'adminNav', 'adminItems', 'adminView', 'leaveNav', 'leaveItems', 'leaveView', 'skuNav', 'skuItems', 'skuView', 'adDlg', 'adClose', 'adAv', 'adTitle', 'adSub', 'adBody', 'pwDlg', 'pwForm', 'pwClose', 'pwTitle', 'pwSub', 'pwText', 'pwInput', 'pwMsg', 'pwCancel', 'pwGo', 'pwGoText'
+   'adminNav', 'adminItems', 'adminView', 'leaveNav', 'leaveItems', 'leaveView', 'skuNav', 'skuItems', 'skuView', 'locNav', 'locItems', 'locView', 'adDlg', 'adClose', 'adAv', 'adTitle', 'adSub', 'adBody', 'pwDlg', 'pwForm', 'pwClose', 'pwTitle', 'pwSub', 'pwText', 'pwInput', 'pwMsg', 'pwCancel', 'pwGo', 'pwGoText'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
   var stage = $('.stage');
 
@@ -212,9 +212,10 @@
     if (admin) admin.reset();                                 // closes its windows and forgets the 15-minute marker
     if (leaveP) leaveP.reset();                               // the leave applications and any picture are forgotten
     if (skuP) skuP.reset();                                   // the Mid day sales update is forgotten
+    if (locP) locP.reset();                                   // the shared locations are forgotten
     closeNav(true);
-    [el.kpis, el.kpis2, el.chart, el.legend, el.dayTable, el.people, el.meBody, el.dl, el.todayRow, el.notInList, el.dlgBody, el.scopes, el.adminItems, el.adminView, el.leaveItems, el.leaveView, el.skuItems, el.skuView].forEach(function (n) { if (n) clear(n); });
-    show(el.adminNav, false); show(el.adminView, false); show(el.leaveNav, false); show(el.leaveView, false); show(el.skuNav, false); show(el.skuView, false);
+    [el.kpis, el.kpis2, el.chart, el.legend, el.dayTable, el.people, el.meBody, el.dl, el.todayRow, el.notInList, el.dlgBody, el.scopes, el.adminItems, el.adminView, el.leaveItems, el.leaveView, el.skuItems, el.skuView, el.locItems, el.locView].forEach(function (n) { if (n) clear(n); });
+    show(el.adminNav, false); show(el.adminView, false); show(el.leaveNav, false); show(el.leaveView, false); show(el.skuNav, false); show(el.skuView, false); show(el.locNav, false); show(el.locView, false);
     el.user.value = '';
     S.detail = {};                                            // the places and times of people are forgotten with the sign-in
     S.name = ''; S.view = 'report'; S.flags = { isManager: false, isAdmin: false, webAdmin: false, locks: [] };
@@ -368,12 +369,12 @@
     el.whoRole.textContent = S.flags.isAdmin ? 'Admin' : (S.flags.isManager ? 'Manager' : 'Employee');
     var locked = S.flags.locks.indexOf('reports') >= 0;
     S.scope = canEveryone() ? 'all' : (S.flags.isManager ? 'team' : 'me');
-    S.period = 'today'; S.query = ''; S.showAll = false; S.sel = -1; S.view = 'report'; show(el.adminView, false); show(el.leaveView, false); show(el.skuView, false);
+    S.period = 'today'; S.query = ''; S.showAll = false; S.sel = -1; S.view = 'report'; show(el.adminView, false); show(el.leaveView, false); show(el.skuView, false); show(el.locView, false);
     el.period.value = 'today'; show(el.dates, false); el.search.value = '';
     var end = S.expireAt ? new Date(S.expireAt) : null;
     el.until.textContent = end ? 'Signed in until ' + pad(end.getHours()) + ':' + pad(end.getMinutes()) + ' at the latest. You are signed out after 15 minutes without use.' : 'You are signed out after 15 minutes without use.';
     paintPace();
-    buildScopes(); buildAdmin(); buildLeave(); buildSku();
+    locOff = false; buildScopes(); buildAdmin(); buildLeave(); buildSku(); buildLoc();
     if (leaveAllowed()) leaveP.prefetch();                    // the menu shows how many applications are waiting
     if (locked) { reportsOff(); return; }
     if (S.scope === 'me' && ownOff()) { reportsOff('Attendance is switched off for your account, so there is no attendance report for you. Please ask your admin.'); return; }
@@ -438,16 +439,18 @@
     S.view = 'admin'; S.req++;                                 // a report that is still on its way is thrown away
     if (leaveP) leaveP.leave(); show(el.leaveView, false); closeWin();
     if (skuP) skuP.leave(); show(el.skuView, false);
+    if (locP) locP.leave(); show(el.locView, false);
     el.show.disabled = false; el.refresh.disabled = false;
     show(el.controls, false); show(el.report, false); showMsg('');
     show(el.adminView, true);
     admin.show(id);
   }
   function backToReports() {
-    S.view = 'report'; show(el.adminView, false); show(el.leaveView, false); show(el.skuView, false);
+    S.view = 'report'; show(el.adminView, false); show(el.leaveView, false); show(el.skuView, false); show(el.locView, false);
     if (admin) admin.leave();
     if (leaveP) leaveP.leave();
     if (skuP) skuP.leave();
+    if (locP) locP.leave();
     if (S.flags.locks.indexOf('reports') >= 0) { reportsOff(); return; }
     if (S.scope === 'me' && ownOff()) { reportsOff('Attendance is switched off for your account, so there is no attendance report for you. Please ask your admin.'); return; }
     show(el.controls, true); showMsg('');
@@ -492,6 +495,7 @@
     S.view = 'leave'; S.req++;                                 // a report that is still on its way is thrown away
     if (admin) admin.leave(); show(el.adminView, false); closeWin();
     if (skuP) skuP.leave(); show(el.skuView, false);
+    if (locP) locP.leave(); show(el.locView, false);
     el.show.disabled = false; el.refresh.disabled = false;
     show(el.controls, false); show(el.report, false); showMsg('');
     show(el.leaveView, true);
@@ -514,7 +518,7 @@
     saveSession();
     var was = S.view === 'leave';
     S.notice = message || 'Leave applications are not available for you.';
-    buildLeave();
+    buildLeave(); buildLoc();
     if (was) {
       var sel = null;
       $$('.mi', el.menu).forEach(function (x) { var on = x.getAttribute('data-scope') === S.scope; x.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) sel = x; });
@@ -552,6 +556,7 @@
     S.view = 'sku'; S.req++;                                   // a report that is still on its way is thrown away
     if (admin) admin.leave(); show(el.adminView, false); closeWin();
     if (leaveP) leaveP.leave(); show(el.leaveView, false);
+    if (locP) locP.leave(); show(el.locView, false);
     el.show.disabled = false; el.refresh.disabled = false;
     show(el.controls, false); show(el.report, false); showMsg('');
     show(el.skuView, true);
@@ -568,7 +573,7 @@
     if (S.scope === 'all' && !canEveryone()) S.scope = S.flags.isManager ? 'team' : 'me';
     saveSession();
     var was = S.view === 'sku', text = message || 'The Mid day sales update is not available for you.';
-    buildScopes(); buildSku(); buildLeave();
+    buildScopes(); buildSku(); buildLeave(); buildLoc();
     if (was && skuAllowed()) { showSku(text); return; }          // still allowed for another reason: open it again with the new choices
     if (was) {
       var sel = null;
@@ -588,6 +593,68 @@
     });
   }
 
+  /* ---------- The Shared locations menu (track.js; where the phones of the people with "Share location" were) ---------- */
+  var locP = null, locOff = false;
+  // An admin (everybody) or a manager whose Team menu is open (everybody below); the server refuses anybody else.
+  function locAllowed() { return !!(locP && !locOff && S.flags.locks.indexOf('reports') < 0 && (canEveryone() || (S.flags.isManager && S.flags.locks.indexOf('team') < 0))); }
+  function buildLoc() {
+    clear(el.locItems);
+    show(el.locNav, locAllowed());
+    if (!locAllowed()) return;
+    var v = locP.view;
+    var b = h('button', { type: 'button', class: 'mi', 'data-loc': v.id, 'aria-pressed': S.view === 'loc' ? 'true' : 'false' }, [icon(v.icon), h('span', { text: v.label })]);
+    b.addEventListener('click', function () {
+      closeNav(true);
+      if (S.view === 'loc') return;
+      $$('.mi', el.menu).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      slidePill(b, true); showLoc();
+    });
+    el.locItems.appendChild(b);
+    requestAnimationFrame(resetPill);
+  }
+  function showLoc(notice) {
+    S.view = 'loc'; S.req++;                                   // a report that is still on its way is thrown away
+    if (admin) admin.leave(); show(el.adminView, false); closeWin();
+    if (leaveP) leaveP.leave(); show(el.leaveView, false);
+    if (skuP) skuP.leave(); show(el.skuView, false);
+    el.show.disabled = false; el.refresh.disabled = false;
+    show(el.controls, false); show(el.report, false); showMsg('');
+    show(el.locView, true);
+    locP.show(notice);
+  }
+  // The server says the shared locations (or "everybody") are not for the person any more: take away what is not allowed; go back to the reports when nothing is left.
+  function locLost(message, locks, why) {
+    if (Array.isArray(locks)) S.flags.locks = locks;
+    var text = message || 'The shared locations are not available for you.', known = true;
+    if (why === 'all') {
+      if (/Only an admin/.test(String(message))) S.flags.isAdmin = false;
+      else if (S.flags.locks.indexOf('admin') < 0) S.flags.locks = S.flags.locks.concat('admin');
+    } else if (/managers and admins/.test(String(message))) S.flags.isManager = false;
+    else if (/Team is locked/.test(String(message))) { if (S.flags.locks.indexOf('team') < 0) S.flags.locks = S.flags.locks.concat('team'); }
+    else if (S.flags.locks.indexOf('reports') < 0) known = false;
+    if (!known) locOff = true;                                 // an unexplained refusal: the menu goes away for this sign-in instead of asking again and again
+    if (S.scope === 'team' && !S.flags.isManager) S.scope = 'me';
+    if (S.scope === 'all' && !canEveryone()) S.scope = S.flags.isManager ? 'team' : 'me';
+    saveSession();
+    var was = S.view === 'loc';
+    buildScopes(); buildSku(); buildLeave(); buildLoc();
+    if (was && locAllowed()) { showLoc(text); return; }          // still allowed for another reason (the "everybody" choice went): open it again with the new choices
+    if (was) {
+      var sel = null;
+      $$('.mi', el.menu).forEach(function (x) { var on = x.getAttribute('data-scope') === S.scope; x.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) sel = x; });
+      if (sel) slidePill(sel, true);
+      S.notice = text; backToReports();
+    } else showMsg(text, true);
+  }
+  if (typeof window.SBLocFactory === 'function') {
+    locP = window.SBLocFactory({
+      h: h, s: s, clear: clear, api: api, toast: toast, el: el, host: el.locView, icon: icon, initials: initials, openDlg: openDlg, kv: kv, clock: clock,
+      today: dhakaToday, canAll: canEveryone, canTeam: function () { return !!S.flags.isManager && S.flags.locks.indexOf('team') < 0; },
+      msg: showMsg, ended: function () { if (S.token) sessionEnded(); }, lost: function (m, l, why) { if (S.token) locLost(m, l, why); }, rise: rise,
+      head: function (title, sub, docTitle) { setTitle(docTitle); el.sub.textContent = sub || ''; document.title = docTitle + ' · SAM BOND Reports'; }
+    });
+  }
+
   if (typeof window.SBAdminFactory === 'function') {
     admin = window.SBAdminFactory({
       h: h, clear: clear, api: api, toast: toast, el: el, host: el.adminView, icon: icon, initials: initials,
@@ -603,7 +670,7 @@
     else { if (S.data) { el.from.max = S.data.today; el.to.max = S.data.today; if (!el.from.value) el.from.value = S.data.from; if (!el.to.value) el.to.value = S.data.to; } el.from.focus(); }
   });
   el.controls.addEventListener('submit', function (ev) { ev.preventDefault(); load(); });
-  el.refresh.addEventListener('click', function () { if (S.view === 'admin' && admin) admin.refresh(); else if (S.view === 'leave' && leaveP) leaveP.refresh(); else if (S.view === 'sku' && skuP) skuP.refresh(); else load(); });
+  el.refresh.addEventListener('click', function () { if (S.view === 'admin' && admin) admin.refresh(); else if (S.view === 'leave' && leaveP) leaveP.refresh(); else if (S.view === 'sku' && skuP) skuP.refresh(); else if (S.view === 'loc' && locP) locP.refresh(); else load(); });
 
   function load() {
     var id = ++S.req;
