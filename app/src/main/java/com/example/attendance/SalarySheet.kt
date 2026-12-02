@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import org.json.JSONObject
@@ -48,6 +49,12 @@ object SalarySheet {
         val msg = tv("", 14f, "#8A5F52", false).apply { setPadding(0, dp(8), 0, 0) }
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
         val buttons = ArrayList<MaterialButton>()
+        /** One line, the same look for both: the words get a little smaller when the phone is narrow, they are never cut. */
+        fun fit(b: MaterialButton) {
+            b.maxLines = 1
+            b.setPadding(dp(6), b.paddingTop, dp(6), b.paddingBottom)
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(b, 11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
         fun make(period: String) {
             buttons.forEach { it.isEnabled = false }
             msg.setTextColor(Pal.c("#8A5F52")); msg.text = "Preparing the salary sheet… this can take a few seconds."
@@ -70,12 +77,12 @@ object SalarySheet {
             text = "This pay period"
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
             setOnClickListener { make("current") }
-        }.also { buttons.add(it) })
+        }.also { fit(it); buttons.add(it) })
         row.addView(MaterialButton(a, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Last pay period"
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) }
             setOnClickListener { make("previous") }
-        }.also { buttons.add(it) })
+        }.also { fit(it); buttons.add(it) })
         col.addView(row)
         col.addView(tv("This: " + periodText(false) + "  (counted up to today)\nLast: " + periodText(true), 12f, "#8A5F52", false).apply { setPadding(0, dp(8), 0, 0) })
         col.addView(msg)
