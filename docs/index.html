@@ -111,7 +111,10 @@ h2{margin:0 0 1rem;font:700 clamp(2.1rem,6.2vw,3.5rem)/.95 var(--display);letter
 .bar__in{font-size:.9375rem;font-weight:700;padding:.4rem .85rem;border:2px solid currentColor;border-radius:8px;color:inherit;text-decoration:none;white-space:nowrap}
 .bar__in:hover{background:rgba(127,127,127,.16)}
 @media (max-width:430px){.bar__go{display:none}}
-.mode{display:grid;place-items:center;width:44px;height:44px;border:2px solid currentColor;border-radius:50%;background:transparent;color:inherit;font-size:1.1rem;line-height:1;cursor:pointer}
+.mode{display:grid;place-items:center;width:44px;height:44px;border:2px solid currentColor;border-radius:50%;background:transparent;color:inherit;line-height:1;cursor:pointer}
+.mode svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mode .i-sun,.mode[data-dark] .i-moon{display:none}
+.mode[data-dark] .i-sun{display:block}
 @media (min-width:760px){.nav{display:flex}.bar__go{display:none}}
 
 /* ---------- Intro ---------- */
@@ -300,7 +303,7 @@ h1{margin:0 0 1.25rem;font:700 clamp(2.9rem,10.6vw,5.9rem)/.92 var(--display);le
     </nav>
     <a class="bar__in" href="dashboard/">Sign in</a>
     <a class="bar__go" href="#install">Install</a>
-    <button class="mode" id="mode" type="button" aria-label="Switch to the dark theme">🌙</button>
+    <button class="mode" id="mode" type="button" aria-label="Switch to the dark theme"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg></button>
   </div>
 </header>
 
@@ -572,7 +575,7 @@ h1{margin:0 0 1.25rem;font:700 clamp(2.9rem,10.6vw,5.9rem)/.92 var(--display);le
   }
   function paintMode() {
     var d = isDark();
-    modeBtn.textContent = d ? '☀️' : '🌙';
+    if (d) modeBtn.setAttribute('data-dark', ''); else modeBtn.removeAttribute('data-dark');
     modeBtn.setAttribute('aria-label', d ? 'Switch to the light theme' : 'Switch to the dark theme');
   }
   modeBtn.addEventListener('click', function () {

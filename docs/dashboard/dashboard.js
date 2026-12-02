@@ -73,11 +73,8 @@
     return s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [s('circle', { cx: 12, cy: 12, r: 4.2 }),
       s('path', { d: 'M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6' })]);
   }
-  function setTitle(text) {                                    // the last word of a heading wears the serif accent; the words stay the same
-    var t = String(text), m = /^(.*\S)\s+(\S+)$/.exec(t);
-    clear(el.title);
-    if (m) el.title.appendChild(document.createTextNode(m[1] + ' '));
-    el.title.appendChild(h('em', { text: m ? m[2] : t }));
+  function setTitle(text) {                                    // the page title: the words stay the same, one weight
+    el.title.textContent = String(text);
   }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -117,7 +114,7 @@
     node.textContent = '0' + sfx;
     tween({ dur: 1.1, delay: delay, ease: 'expo', on: function (p, k) { node.textContent = (k >= 1 ? String(fin) : String(Math.round(fin * p))) + sfx; } });
   }
-  function fitVals() {                                         // a long number must not run under the ring beside it: shrink it until it fits
+  function fitVals() {                                         // a long number must not run past its card: shrink it until it fits
     $$('.tile .val', stage).forEach(function (v) {
       v.style.fontSize = '';
       var size = parseFloat(getComputedStyle(v).fontSize), min = Math.max(16, size * .55);
@@ -334,7 +331,7 @@
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeNav(); });
 
   var st = { t: 0, r: 0, b: 0, l: 0 }, tok = {};              // the highlighted pill: leading edge first, trailing edge catches up
-  function paintPill() { el.pill.style.clipPath = 'inset(' + st.t + 'px ' + st.r + 'px ' + st.b + 'px ' + st.l + 'px round 15px)'; }
+  function paintPill() { el.pill.style.clipPath = 'inset(' + st.t + 'px ' + st.r + 'px ' + st.b + 'px ' + st.l + 'px round 10px)'; }
   function edges(btn) {
     var W = el.menu.scrollWidth, H = el.menu.scrollHeight;
     el.pill.style.right = 'auto'; el.pill.style.bottom = 'auto'; el.pill.style.width = W + 'px'; el.pill.style.height = H + 'px';
@@ -763,33 +760,21 @@
     }
   }
 
-  /* ---------- Number tiles with a ring (outer: the share, inner: the on-time part of Present) ---------- */
-  function ring(share, inner, label) {
-    var pct = Math.round(share * 100), g = [];
-    g.push(s('circle', { class: 'tr', cx: 40, cy: 40, r: 34, 'stroke-width': 6 }));
-    g.push(s('circle', { class: 'ra', cx: 40, cy: 40, r: 34, 'stroke-width': 6, pathLength: 100, 'stroke-dasharray': (share * 100).toFixed(2) + ' 100', 'data-to': (share * 100).toFixed(2) }));
-    if (inner !== null && inner !== undefined) {
-      g.push(s('circle', { class: 'tr', cx: 40, cy: 40, r: 26, 'stroke-width': 3 }));
-      g.push(s('circle', { class: 'ra in2', cx: 40, cy: 40, r: 26, 'stroke-width': 3, pathLength: 100, 'stroke-dasharray': (inner * 100).toFixed(2) + ' 100', 'data-to': (inner * 100).toFixed(2) }));
-    }
-    return h('div', { class: 'ringw' }, [
-      s('svg', { viewBox: '0 0 80 80', 'aria-hidden': 'true', focusable: 'false' }, [s('g', { transform: 'rotate(-90 40 40)' }, g)]),
-      h('div', { class: 'rc' }, [h('span', { class: 'n', 'data-n': pct, 'data-sfx': '%', text: pct + '%' }), h('span', { class: 'sr', text: ' ' + label })])
-    ]);
-  }
-
+  /* ---------- Number tiles: a label with its status dot, a figure, one line of context ---------- */
+  var STATUS = { 'in': 1, late: 1, leave: 1, abs: 1, off: 1 };   // these five wear the status dot, the others a line icon
   function tile(o) {
     var main = h('div', { class: 'tmain' }, [
       h('div', { class: 'val' }, [h('span', { class: 'n', 'data-n': o.value, text: String(o.value) }), o.unit ? h('small', { text: o.unit }) : null]),
       o.sub ? h('div', { class: 'tsub', text: o.sub }) : null,
       o.chip ? h('span', { class: 'chip ' + o.chip[0], text: o.chip[1] }) : null
     ]);
-    var row = h('div', { class: 'trow' }, [main, o.share === null || o.share === undefined ? null : ring(o.share, o.inner, o.shareLabel)]);
+    var row = h('div', { class: 'trow' }, [main]);
     var label = h('span', { text: o.label });
-    var head = h('h3', null, [h('i', { 'aria-hidden': 'true' }, [icon(ICON[o.icon || o.kind] || ICON.pend)]), o.go
+    var lead = STATUS[o.kind] ? h('i', { class: 'dot dot--' + o.kind, 'aria-hidden': 'true' }) : h('i', { 'aria-hidden': 'true' }, [icon(ICON[o.icon || o.kind] || ICON.pend)]);
+    var head = h('h3', null, [lead, o.go
       ? h('button', { type: 'button', class: 'tilebtn', 'aria-label': o.label + ', ' + o.value + (o.unit ? ' ' + o.unit : '') + '. Show details', onclick: o.go }, [label, icon(ICON.go)])
       : label]);
-    return h('article', { class: 'glass card lift tile kpi k-' + o.kind + (o.hero ? ' hero' : '') + (o.go ? ' click' : ''), 'data-rise': true }, [head, row, o.seg || null, o.spark || null]);
+    return h('article', { class: 'glass card tile kpi k-' + o.kind + (o.hero ? ' hero' : '') + (o.go ? ' click' : ''), 'data-rise': true }, [head, row, o.seg || null]);
   }
   function ratio(a, b) { return b > 0 ? Math.max(0, Math.min(1, a / b)) : null; }
 
@@ -799,13 +784,15 @@
     var base = present + leave + absent + pending;
     var go = function (key, n, alone) { return n > 0 && (many || !alone) ? function () { openKind(key); } : null; };   // a tile with nothing behind it is not a button
     clear(el.kpis); clear(el.kpis2);
-    el.kpis.appendChild(tile({ kind: 'in', label: 'Present', value: present, unit: 'days', sub: many ? 'person-days' : '', share: ratio(present, base), inner: present > 0 ? Math.max(0, present - late) / present : 0,
-      shareLabel: 'of counted days (outer ring), on time (inner ring)', hero: true, go: go('in', present), chip: present > 0 ? ['up', Math.max(0, present - late) + ' on time'] : null,
-      seg: segbar([['in', 'On time', Math.max(0, present - late)], ['late', 'Late', late], ['leave', 'Leave', leave], ['abs', 'Absent', absent], ['pend', 'Not in yet', pending]]), spark: many ? spark(d, daily) : null }));
-    el.kpis.appendChild(tile({ kind: 'late', label: 'Late', value: late, sub: 'inside Present', share: ratio(late, present), shareLabel: 'of present days', go: go('late', late) }));
-    el.kpis.appendChild(tile({ kind: 'leave', label: 'Leave', value: leave, sub: unit, share: ratio(leave, base), shareLabel: 'of counted days', go: go('leave', leave) }));
-    el.kpis.appendChild(tile({ kind: 'abs', label: 'Absent', value: absent, sub: unit, share: ratio(absent, base), shareLabel: 'of counted days', go: go('abs', absent) }));
-    el.kpis.appendChild(tile({ kind: 'off', label: 'Day off', value: off, sub: 'Fridays and holidays', share: ratio(off, base + off), shareLabel: 'of all days', go: go('off', off) }));
+    var pct = function (x) { return x === null ? null : Math.round(x * 100) + '%'; };
+    var ofPresent = ratio(late, present), ofBase = function (n) { return pct(ratio(n, base)); };
+    el.kpis.appendChild(tile({ kind: 'in', label: 'Present', value: present, unit: 'days', sub: (many ? 'person-days' : '') + (many && base > 0 ? ' · ' : '') + (base > 0 ? ofBase(present) + ' of counted days' : ''), hero: true, go: go('in', present),
+      chip: present > 0 ? ['up', Math.max(0, present - late) + ' on time'] : null,
+      seg: segbar([['in', 'On time', Math.max(0, present - late)], ['late', 'Late', late], ['leave', 'Leave', leave], ['abs', 'Absent', absent], ['pend', 'Not in yet', pending]]) }));
+    el.kpis.appendChild(tile({ kind: 'late', label: 'Late', value: late, sub: ofPresent === null ? 'inside Present' : pct(ofPresent) + ' of present days', go: go('late', late) }));
+    el.kpis.appendChild(tile({ kind: 'leave', label: 'Leave', value: leave, sub: unit, go: go('leave', leave) }));
+    el.kpis.appendChild(tile({ kind: 'abs', label: 'Absent', value: absent, sub: unit, go: go('abs', absent) }));
+    el.kpis.appendChild(tile({ kind: 'off', label: 'Day off', value: off, sub: 'Fridays and holidays', go: go('off', off) }));
     el.kpis2.appendChild(tile({ kind: 'gen', icon: 'moon', label: 'Night holds', value: num(t.nights), go: go('nights', num(t.nights), true) }));
     if (num(t.km) > 0) el.kpis2.appendChild(tile({ kind: 'gen', icon: 'km', label: 'Driver km', value: Math.round(t.km), unit: 'km', go: go('km', Math.round(t.km), true) }));
     if (pending > 0) el.kpis2.appendChild(tile({ kind: 'gen', icon: 'pend', label: 'Pending', value: pending, sub: 'today is not over', go: go('pend', pending) }));
@@ -825,52 +812,6 @@
       say.push(pct + '% ' + x[1].toLowerCase());
     });
     return h('div', { class: 'sbw', role: 'img', 'aria-label': 'Counted days: ' + say.join(', ') }, [h('b', { text: 'Counted days' }), bar, lg]);
-  }
-
-  /* a smooth line through the points that never swings past them */
-  function smooth(P) {
-    var f = function (v) { return v.toFixed(1); };
-    if (P.length < 3) return P.map(function (p, k) { return (k ? 'L' : 'M') + f(p[0]) + ' ' + f(p[1]); }).join(' ');
-    var out = 'M' + f(P[0][0]) + ' ' + f(P[0][1]);
-    for (var k = 0; k < P.length - 1; k++) {
-      var p0 = P[k - 1] || P[k], p1 = P[k], p2 = P[k + 1], p3 = P[k + 2] || p2;
-      var lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
-      var c1y = Math.max(lo, Math.min(hi, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.max(lo, Math.min(hi, p2[1] - (p3[1] - p1[1]) / 6));
-      out += ' C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(c1y) + ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + f(c2y) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
-    }
-    return out;
-  }
-
-  /* a small line of present people for each counted day: point or tap to read a day */
-  function spark(d, daily) {
-    var pts = [];
-    daily.forEach(function (c, i) { if (c.in + c.late + c.leave + c.abs + c.pend > 0) pts.push([i, c.in + c.late]); });
-    if (pts.length < 2) return null;
-    var W = 200, H = 46, n = d.dates.length, mx = 0, mn = Infinity;
-    pts.forEach(function (p) { mx = Math.max(mx, p[1]); mn = Math.min(mn, p[1]); });
-    mn = mn * .9;
-    var X = function (i) { return 3 + (W - 6) * i / Math.max(1, n - 1); }, Y = function (v) { return 4 + (H - 10) * (1 - (v - mn) / ((mx - mn) || 1)); };
-    var line = smooth(pts.map(function (p) { return [X(p[0]), Y(p[1])]; }));
-    var area = line + ' L' + X(pts[pts.length - 1][0]).toFixed(1) + ' ' + H + ' L' + X(pts[0][0]).toFixed(1) + ' ' + H + ' Z';
-    var dot = h('i', { class: 'spd' }), tip = h('div', { class: 'spt' });
-    var wrap = h('div', { class: 'spw', 'aria-hidden': 'true' }, [dot, tip,
-      s('svg', { class: 'spark', viewBox: '0 0 200 46', preserveAspectRatio: 'none', focusable: 'false' }, [
-        s('defs', null, [s('linearGradient', { id: 'sg', x1: 0, y1: 0, x2: 0, y2: 1 }, [s('stop', { class: 'sg1', offset: 0 }), s('stop', { class: 'sg2', offset: 1 })])]),
-        s('path', { class: 'a', d: area }), s('path', { class: 'l', 'data-line': '', d: line })])]);
-    function at(e) {
-      var r = wrap.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width * W, best = pts[0];
-      pts.forEach(function (p) { if (Math.abs(X(p[0]) - fx) < Math.abs(X(best[0]) - fx)) best = p; });
-      dot.style.left = (X(best[0]) / W * 100) + '%'; dot.style.top = (Y(best[1]) / H * 100) + '%'; dot.classList.add('on');
-      clear(tip); tip.appendChild(h('b', { text: withDay(d.dates[best[0]]) })); tip.appendChild(document.createTextNode(best[1] + ' present'));
-      tip.classList.add('on');
-      var tw = tip.offsetWidth, x = X(best[0]) / W * r.width - tw / 2;
-      tip.style.left = Math.max(0, Math.min(r.width - tw, x)) + 'px';
-    }
-    function off() { dot.classList.remove('on'); tip.classList.remove('on'); }
-    wrap.addEventListener('pointermove', at); wrap.addEventListener('pointerdown', at);
-    wrap.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') off(); });
-    document.addEventListener('pointerdown', function (e) { if (!wrap.contains(e.target)) off(); }, { passive: true });
-    return wrap;
   }
 
   /* ---------- Day-by-day chart (stacked bars: on time, late, leave, absent) ---------- */
@@ -1405,31 +1346,21 @@
     } catch (e) { return false; }
   }
 
-  /* ---------- Entrance: the panels rise in, numbers count up, rings and bars draw ---------- */
+  /* ---------- Entrance: the panels fade in a few pixels, numbers count up, bars draw ---------- */
   function enter() {
     var rises = $$('[data-rise]', stage).filter(function (n) { return !n.hidden; });
     fitVals();
     $$('.n[data-n]', stage).forEach(function (n) { var host = n.closest('[data-rise]'), k = rises.indexOf(host); countUp(n, (k < 0 ? 0 : k) * .055 + .25); });
     if (reduce || !stage.animate) return;
-    var ease = 'cubic-bezier(.16,1,.3,1)';
+    var ease = 'cubic-bezier(.2,.7,.2,1)';
     rises.forEach(function (n, i) {
-      n.animate([{ opacity: 0, transform: 'translateY(22px) scale(.97)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], { duration: 700, delay: 40 + i * 55, easing: ease, fill: 'backwards' });
-    });
-    $$('circle.ra', stage).forEach(function (c) {
-      var host = c.closest('[data-rise]'), k = rises.indexOf(host);
-      c.animate([{ strokeDasharray: '0 100' }, { strokeDasharray: c.getAttribute('data-to') + ' 100' }], { duration: 1100, delay: 250 + Math.max(0, k) * 55, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+      n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 20 + i * 30, easing: ease, fill: 'backwards' });
     });
     $$('.sbar i', stage).forEach(function (b, i) {
-      b.animate([{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 800, delay: 450 + i * 90, easing: ease, fill: 'backwards' });
+      b.animate([{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, delay: 240 + i * 60, easing: ease, fill: 'backwards' });
     });
     $$('[data-bar]', stage).forEach(function (b, i) {
-      b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 760, delay: 350 + (Number(b.getAttribute('data-i')) || i) * 45, easing: ease, fill: 'backwards' });
-    });
-    $$('[data-line]', stage).forEach(function (p) {
-      var L = p.getTotalLength ? p.getTotalLength() : 0; if (!L) return;
-      p.style.strokeDasharray = L + ' ' + L;
-      var an = p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 1100, delay: 700, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
-      an.onfinish = function () { p.style.strokeDasharray = ''; };
+      b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 520, delay: 200 + (Number(b.getAttribute('data-i')) || i) * 30, easing: ease, fill: 'backwards' });
     });
   }
 
